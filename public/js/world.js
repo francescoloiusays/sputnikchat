@@ -159,7 +159,60 @@ export function glowTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255
 }
 
 
-// --- CIELO (stesso gradiente viola/arancio dell'originale) ---
+// --- CIELO: atmosfera fisica (Preetham) di giorno, il gradiente dell'isola di notte,
+//     la foschia all'orizzonte dello stesso colore della nebbia, e la vena viola (shared/cielo.js) ---
+const SKY_FS = `
+    uniform vec3 top, mid, low, hor;            // il gradiente dell'isola (notte, alba, tramonto)
+    uniform vec3 sunDir, haze;
+    uniform float rayleigh, turbidity, mie, mieG, day, violet, hazeAmt, cloud, gain;
+    varying vec3 vDir;
+    const float PI = 3.141592653589793;
+    const vec3 lambda = vec3(680e-9, 550e-9, 450e-9);
+    const vec3 totalRayleigh = vec3(5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5);
+    const vec3 MieConst = vec3(1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14);
+    vec3 totalMie(float T) { float c = (0.2 * T) * 10e-18; return 0.434 * c * MieConst; }
+    float rayleighPhase(float c) { return (3.0 / (16.0 * PI)) * (1.0 + c * c); }
+    float hgPhase(float c, float g) { float g2 = g * g; return (1.0 / (4.0 * PI)) * ((1.0 - g2) / pow(1.0 - 2.0 * g * c + g2, 1.5)); }
+    vec3 preetham(vec3 dir) {
+        vec3 up = vec3(0.0, 1.0, 0.0);
+        float zen = dot(sunDir, up);
+        float sunE = 1000.0 * max(0.0, 1.0 - exp(-((PI / 1.95) - acos(clamp(zen, -1.0, 1.0))) / 1.5));
+        float fade = 1.0 - clamp(1.0 - exp(sunDir.y), 0.0, 1.0);
+        float rC = rayleigh - (1.0 * (1.0 - fade));
+        vec3 bR = totalRayleigh * rC, bM = totalMie(turbidity) * mie;
+        float za = acos(max(0.0, dot(up, dir)));
+        float inv = 1.0 / (cos(za) + 0.15 * pow(93.885 - ((za * 180.0) / PI), -1.253));
+        float sR = 8.4e3 * inv, sM = 1.25e3 * inv;
+        vec3 Fex = exp(-(bR * sR + bM * sM));
+        float c = dot(dir, sunDir);
+        vec3 betaR = bR * rayleighPhase(c * 0.5 + 0.5), betaM = bM * hgPhase(c, mieG);
+        vec3 Lin = pow(sunE * ((betaR + betaM) / (bR + bM)) * (1.0 - Fex), vec3(1.5));
+        Lin *= mix(vec3(1.0), pow(sunE * ((betaR + betaM) / (bR + bM)) * Fex, vec3(0.5)), clamp(pow(1.0 - dot(up, sunDir), 5.0), 0.0, 1.0));
+        vec3 L0 = vec3(0.1) * Fex;
+        vec3 col = (Lin + L0) * 0.04 + vec3(0.0, 0.0003, 0.00075);
+        return pow(col, vec3(1.0 / (1.2 + 1.2 * fade)));
+    }
+    void main() {
+        vec3 dir = normalize(vDir); float y = dir.y;
+        // il gradiente dell'isola: è la notte (e il colore del crepuscolo)
+        vec3 g = mix(hor, low, smoothstep(-0.02, 0.10, y));
+        g = mix(g, mid, smoothstep(0.08, 0.35, y));
+        g = mix(g, top, smoothstep(0.3, 0.85, y));
+        // di giorno l'atmosfera vera; al crepuscolo si fondono; la vena viola tinge tramonto, notte e nebbia
+        vec3 phys = preetham(vec3(dir.x, max(y, 0.0) + 0.001, dir.z)) * gain;
+        float w = smoothstep(0.05, 0.85, day) * (1.0 - 0.45 * violet);
+        vec3 col = mix(g, phys, w);
+        float lum = dot(col, vec3(0.3, 0.59, 0.11));
+        col = mix(col, vec3(lum) * vec3(0.97, 0.97, 1.02), cloud * 0.65);
+        col = mix(col, col * vec3(0.94, 0.8, 1.14), violet * 0.55);
+        // la foschia: all'orizzonte il cielo diventa nebbia, dello stesso colore della nebbia della scena
+        float band = 1.0 - smoothstep(-0.03, 0.1 + 0.32 * hazeAmt, y);
+        col = mix(col, haze, clamp(band * (0.35 + 0.65 * hazeAmt), 0.0, 1.0));
+        if (y < 0.0) col = mix(col, haze, smoothstep(0.0, -0.08, y));
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+    }`;
 export function makeSky() {
     const g = new THREE.Group();
     const mat = new THREE.ShaderMaterial({
@@ -167,18 +220,12 @@ export function makeSky() {
         uniforms: {
             top: { value: new THREE.Color('#0b001a') }, mid: { value: new THREE.Color('#2d0a45') },
             low: { value: new THREE.Color('#751e5e') }, hor: { value: new THREE.Color('#ffaa00') },
+            sunDir: { value: new THREE.Vector3(0, 1, 0) }, haze: { value: new THREE.Color('#a7bad6') },
+            rayleigh: { value: 1.1 }, turbidity: { value: 2.2 }, mie: { value: 0.004 }, mieG: { value: 0.7 },
+            day: { value: 1 }, violet: { value: 0 }, hazeAmt: { value: 0.3 }, cloud: { value: 0 }, gain: { value: 0.42 },
         },
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; }`,
-        fragmentShader: `uniform vec3 top, mid, low, hor; varying vec3 vDir;
-            void main(){ float y = vDir.y;
-              vec3 c = mix(hor, low, smoothstep(-0.02, 0.10, y));
-              c = mix(c, mid, smoothstep(0.08, 0.35, y));
-              c = mix(c, top, smoothstep(0.3, 0.85, y));
-              c = mix(c, mid * 0.6, smoothstep(0.0, -0.3, y));
-              gl_FragColor = vec4(c, 1.0);
-              #include <tonemapping_fragment>
-              #include <colorspace_fragment>
-            }`,
+        fragmentShader: SKY_FS,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat);
     dome.renderOrder = -10;

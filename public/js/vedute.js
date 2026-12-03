@@ -24,6 +24,8 @@ export function applyVeduta(app, id) {
     const pos = new THREE.Vector3(...V.pos), look = new THREE.Vector3(...V.look);
     // il proprio personaggio non entra nella foto
     app.camOverride = () => { app.camera.position.copy(pos); app.camera.lookAt(look); if (app.myChar?.root) app.myChar.root.visible = false; };
+    // chi passa davanti all'obiettivo (viandanti, NPC) non entra nella foto
+    app.scene.onBeforeRender = () => { for (const c of app.scene.children) if (c.isGroup && c !== app.sky && c.position.distanceTo(app.camera.position) < 3.5) c.visible = false; };
     document.body.classList.add('veduta');
     return true;
 }

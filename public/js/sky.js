@@ -4,6 +4,7 @@
 //  ogni viandante vede la stessa ora e lo stesso tempo.
 // =====================================================================
 import * as THREE from 'three';
+import { skyParams } from './shared/cielo.js';
 
 export const DAY_MS = 24 * 60 * 1000;      // un giorno dell'isola dura 24 minuti
 export const WEATHER_MS = 7 * 60 * 1000;   // il tempo può cambiare ogni 7 minuti
@@ -65,13 +66,13 @@ const P = (o) => ({
     amb: new THREE.Color(o.amb[0]), ambI: o.amb[1], dir: new THREE.Color(o.dir[0]), dirI: o.dir[1],
     water: o.water.map(c => new THREE.Color(c)), mist: new THREE.Color(o.mist[0]), mistI: o.mist[1], day: o.day,
 });
-const NIGHT = { sky: ['#0b001a', '#2d0a45', '#751e5e', '#ffaa00'], fog: '#2d0a45', fogD: 0.0085, hemi: ['#6a4a9a', '#1a1022', 1.2], amb: ['#2a1838', 0.78], dir: ['#b8b0ff', 1.15], water: ['#0d0618', '#2a1d3c', '#3a1458', '#c65a3a'], mist: ['#c8aae6', 1], day: 0 };
+const NIGHT = { sky: ['#0b001a', '#2d0a45', '#5e2a64', '#3e2a5a'], fog: '#2d0a45', fogD: 0.0085, hemi: ['#6a4a9a', '#1a1022', 1.2], amb: ['#2a1838', 0.78], dir: ['#b8b0ff', 1.15], water: ['#0d0618', '#2a1d3c', '#3a1458', '#c65a3a'], mist: ['#c8aae6', 1], day: 0 };
 const DAWN = { sky: ['#26306a', '#7a4c8c', '#e8807a', '#ffc46e'], fog: '#7a5a86', fogD: 0.0068, hemi: ['#e6b4c8', '#3a2830', 1.05], amb: ['#5a4060', 0.38], dir: ['#ffb27a', 2.3], water: ['#1a1830', '#4a3552', '#7a4a7e', '#f29a66'], mist: ['#f0c0d0', 0.8], day: 0.5 };
 const DAY = { sky: ['#3567b5', '#76a3dc', '#b8d2ee', '#f2dcc2'], fog: '#a7bad6', fogD: 0.0029, hemi: ['#b8d0ff', '#4a4034', 1.05], amb: ['#8a90b0', 0.2], dir: ['#ffe6c2', 5.8], water: ['#0f3550', '#3a7a86', '#6c9cd0', '#d8e4ee'], mist: ['#ffffff', 0.45], day: 1 };
 const DUSK = { sky: ['#1d1a58', '#6a3a80', '#e0607a', '#ffa040'], fog: '#6a3f78', fogD: 0.007, hemi: ['#e0a0c0', '#2a1a2a', 1.0], amb: ['#4a3050', 0.38], dir: ['#ff9a5a', 2.2], water: ['#16122a', '#3e2a4a', '#6a3a70', '#ff8a50'], mist: ['#e0b0d8', 0.85], day: 0.45 };
 const KEYS = [[0, NIGHT], [4.6, NIGHT], [6, DAWN], [8.2, DAY], [16.6, DAY], [18.6, DUSK], [20.4, NIGHT], [24, NIGHT]].map(([h, o]) => ({ h, ...P(o) }));
 export const MOON_DIR = new THREE.Vector3(-0.32, 0.42, -1).normalize();
-const STORM = new THREE.Color('#c8c4ff'), GREY = new THREE.Color();
+const STORM = new THREE.Color('#c8c4ff'), GREY = new THREE.Color(), DAY_HAZE = new THREE.Color('#d7dfe4');
 
 function greyed(c, amount, dark) {
     const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
@@ -119,7 +120,7 @@ export class Environment {
         S.dirVec.copy(MOON_DIR).lerp(lit, smooth(0.25, 0.75, S.day)).normalize();
         S.sunVis = smooth(-0.08, 0.08, sunUp);
         S.moonVis = 1 - smooth(0.2, 0.6, S.day);
-        S.starsVis = 1 - smooth(0.05, 0.45, S.day);
+        S.starsVis = 1 - smooth(0.0, 0.2, S.day);   // le stelle solo quando il cielo è già scuro
 
         // meteo
         const W = this.debugWeather ? { ...WEATHERS[this.debugWeather], id: this.debugWeather, cover: this.debugWeather === 'neve' ? 1 : 0 } : weatherAt(now);
@@ -130,6 +131,8 @@ export class Environment {
         S.icon = W.id === 'sereno' && S.day < 0.4 ? 'moon' : def.icon;
         const c = S.cloud, dim = S.dim;
         for (const col of S.sky) greyed(col, c * 0.62, dim * 0.42);
+        // di giorno la foschia vera è chiara, la parte più luminosa del cielo: la nebbia della scena prende quel colore
+        S.fog.lerp(DAY_HAZE, S.day * 0.8);
         greyed(S.fog, c * 0.68, dim * 0.3);
         for (const col of S.water) greyed(col, c * 0.45, dim * 0.3);
         S.fogD *= 1 + c * 0.35 + S.rain * 0.85 + S.snow * 1.05;
@@ -209,7 +212,17 @@ export function addSkyExtras(g, seed = 3) {
 // applica lo stato del cielo a un gruppo creato da makeSky (isola o arena)
 export function applySky(g, S, t) {
     const u = g.userData;
-    if (u.mat) { u.mat.uniforms.top.value.copy(S.sky[0]); u.mat.uniforms.mid.value.copy(S.sky[1]); u.mat.uniforms.low.value.copy(S.sky[2]); u.mat.uniforms.hor.value.copy(S.sky[3]); }
+    if (u.mat) {
+        const U = u.mat.uniforms, P = skyParams(S);
+        U.top.value.copy(S.sky[0]); U.mid.value.copy(S.sky[1]); U.low.value.copy(S.sky[2]); U.hor.value.copy(S.sky[3]);
+        if (U.sunDir) {   // il cielo fisico (world.js makeSky)
+            U.sunDir.value.copy(S.sunDir);
+            U.rayleigh.value = P.rayleigh; U.turbidity.value = P.turbidity; U.mie.value = P.mie; U.mieG.value = P.mieG;
+            U.day.value = S.day; U.violet.value = P.violet; U.cloud.value = S.cloud;
+            U.haze.value.copy(S.fog);
+            U.hazeAmt.value = Math.min(1, Math.max(0, (S.fogD - 0.0025) / 0.008));
+        }
+    }
     if (u.stars) { u.stars.material.opacity = 0.9 * S.starsVis; u.stars.visible = S.starsVis > 0.01; }
     if (u.moon) { u.moon.material.opacity = S.moonVis; u.moon.visible = S.moonVis > 0.01; }
     if (u.sun) {

@@ -44,7 +44,8 @@ svg.gi { width: 1em; height: 1em; flex: 0 0 auto; vertical-align: -0.15em; }
 *::-webkit-scrollbar-track { background: #0e0a08; box-shadow: inset 0 0 0 1px #2a1f18; }
 *::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #5a4320, #9a7a3a, #5a4320); border-radius: 5px; border: 2px solid #0e0a08; }
 #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
-#vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, transparent 55%, rgba(5, 0, 12, 0.6) 100%); }
+/* vignettatura da obiettivo: morbida, senza un bordo che si veda sul cielo chiaro */
+#vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at center, transparent 35%, rgba(6, 2, 14, 0.06) 55%, rgba(6, 2, 14, 0.18) 75%, rgba(6, 2, 14, 0.42) 100%); }
 .overlay { position: fixed; inset: 0; z-index: 200; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
