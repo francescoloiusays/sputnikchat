@@ -271,7 +271,7 @@ function lancetPanel() {
 
 // =====================================================================
 export function buildCemetery(W, C) {
-    const r = rng(5), ground = (x, z) => W.terrainAt(x, z), alta = W.quality === 'alta';
+    const r = rng(5), ground = (x, z) => W.terrainAt(x, z), alta = W.alta;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
 
     // --- LAPIDI: cinque forme, ognuna storta a modo suo ---

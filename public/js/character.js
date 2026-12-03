@@ -4,6 +4,7 @@
 //  della Forgia, tutto costruito con primitive. Animazioni procedurali.
 // =====================================================================
 import * as THREE from 'three';
+import { isHigh } from './shared/quality.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ITEMS, MATERIALS, HANDLES, GEMS, ELEMENTS, sanitizeAppearance } from './shared/catalog.js';
 import { Relief, tileHeights } from './realism.js';
@@ -56,7 +57,7 @@ const torus = (R, t, arc = Math.PI * 2, rs = 12, ts = 36) => geo(`to${R}_${t}_${
 
 // --- QUALITÀ: in "alta" stoffe fotografiche (Poly Haven, CC0) con riflesso morbido, pelle meno plastica ---
 let HQ = false;
-export function setCharacterQuality(q) { HQ = q === 'alta'; }
+export function setCharacterQuality(q) { HQ = isHigh(q); }
 // nome, lato della trama in metri, rilievo, sheen (riflesso radente della stoffa)
 const FAB = {
     lino: ['rough_linen', 0.7, 1.0, 0.5],

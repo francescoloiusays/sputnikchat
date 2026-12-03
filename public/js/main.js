@@ -3,6 +3,7 @@
 //  Avvio, mondo in terza persona, rete, HUD, duelli.
 // =====================================================================
 import * as THREE from 'three';
+import { QUALITY, QUALITY_IDS, qualityOf, isHigh } from './shared/quality.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -125,8 +126,9 @@ class Game {
         installTheme();
         this.local = store.load();
         this.local.settings ||= {};
-        this.defaultQuality = IS_MOBILE ? 'bassa' : 'alta';
-        this.quality = this.local.settings.quality || this.defaultQuality;
+        this.defaultQuality = qualityOf(undefined, IS_MOBILE);
+        this.quality = qualityOf(this.local.settings.quality, IS_MOBILE);   // anche le vecchie «alta» e «bassa»
+        this.Q = QUALITY[this.quality];
         setCharacterQuality(this.quality);
         this.audio = new GameAudio();
         this.env = new Environment();
@@ -331,7 +333,7 @@ class Game {
         registerRegions(this.stream, this);
         this.robW = new RobWorld(this);   // il Righello di Rob: capisaldi, pedagno, maschera, colle, grotta
         this.l2 = new L2World(this);   // Libro II: cocci, lumi e lapide (fuori dallo streaming: sono pochi e si accendono da soli)
-        this.precip = new Precipitation(this.scene, { count: this.quality === 'alta' ? 1600 : 700 });
+        this.precip = new Precipitation(this.scene, { count: isHigh(this.quality) ? 1600 : 700 });
         if (!this.me) this.me = this.offlineMe();
         const S = WORLD.SPAWN;
         this.player = {
@@ -432,14 +434,14 @@ class Game {
     }
 
     setupRenderer() {
-        const alta = this.quality === 'alta';
-        const r = this.renderer = new THREE.WebGLRenderer({ antialias: alta, powerPreference: 'high-performance' });
-        r.setPixelRatio(Math.min(devicePixelRatio, alta ? 1.5 : 1));
+        const Q = this.Q;
+        const r = this.renderer = new THREE.WebGLRenderer({ antialias: Q.antialias, powerPreference: 'high-performance' });
+        r.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
         r.setSize(innerWidth, innerHeight);
         r.outputColorSpace = THREE.SRGBColorSpace;
         r.toneMapping = THREE.ACESFilmicToneMapping;
         r.toneMappingExposure = 1.05;
-        r.shadowMap.enabled = alta;
+        r.shadowMap.enabled = Q.shadows;
         r.shadowMap.type = THREE.PCFSoftShadowMap;
         r.setClearColor('#0b001a');
         r.domElement.id = 'game-canvas';
@@ -449,11 +451,11 @@ class Game {
         this.sky = makeSky();
         this.scene.add(this.sky);
         this.camera = new THREE.PerspectiveCamera(innerWidth < innerHeight ? 78 : 62, innerWidth / innerHeight, 0.15, 1500);
-        if (alta) {
+        if (Q.bloom) {
             this.composer = new EffectComposer(r);
             this.composer.addPass(new RenderPass(this.scene, this.camera));
             // un po' più vero (vedi realism.js): ombra di contatto e cielo riflesso sui materiali
-            this.composer.addPass(this.contact = new ContactShade(this.scene, this.camera, innerWidth, innerHeight));
+            if (Q.gtao) this.composer.addPass(this.contact = new ContactShade(this.scene, this.camera, innerWidth, innerHeight));
             this.skyProbe = new SkyProbe(r);
             this.composer.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.55, 0.86));
             this.composer.addPass(new OutputPass());

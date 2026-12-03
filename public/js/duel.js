@@ -4,6 +4,7 @@
 //  Allenamento: la simulazione gira in locale contro il Fantasma.
 // =====================================================================
 import * as THREE from 'three';
+import { isHigh } from './shared/quality.js';
 import { Character, buildWeapon } from './character.js';
 import { makeSky, makeWaterMaterial, glowTexture } from './world.js';
 import { FireSet, Gallery } from './decor.js';
@@ -125,7 +126,7 @@ export class DuelView {
         s.add(moon);
         // il Colosseo in rovina (arena.js): palco, piattaforme, gradinate, bracieri
         this.fires = new FireSet();
-        this.arena = buildColosseum(s, { alta: this.app.quality === 'alta', fires: this.fires });
+        this.arena = buildColosseum(s, { alta: isHigh(this.app.quality), fires: this.fires });
         this.lights = this.arena.lights;
         // quadri di Sputnik Homies appesi al podio, dietro al palco
         this.gallery = new Gallery();

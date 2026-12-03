@@ -1,3 +1,4 @@
+import { QUALITY, QUALITY_IDS } from './shared/quality.js';
 // =====================================================================
 //  FINESTRE DEL GIOCO: bisaccia, botteghe, Bazar, Albo, Compagnia...
 // =====================================================================
@@ -1494,8 +1495,8 @@ export class Panels {
                     btn('Cambia aspetto e nome', () => { this.close(); app.editAppearance(); }, { ic: 'mirror' }),
                     btn('Modifica la card', () => this.open('card'), { ic: 'card' })),
                 h('h3', { class: 'sect', html: iconSVG('lantern') }, 'Grafica'),
-                h('div', { class: 'chips' }, [['alta', 'Splendida', 'ombre e bagliori'], ['bassa', 'Leggera', 'più fluida']].map(([k, l, s]) => h('button', {
-                    class: 'chip' + ((set.quality || app.defaultQuality) === k ? ' sel' : ''),
+                h('div', { class: 'chips' }, QUALITY_IDS.map(k => [k, QUALITY[k].name, QUALITY[k].sub]).map(([k, l, s]) => h('button', {
+                    class: 'chip' + (app.quality === k ? ' sel' : ''),
                     onclick: () => { set.quality = k; app.saveLocal(); if (confirm('Ricaricare il gioco ora per applicare?')) location.reload(); else this.render(); },
                 }, l, h('small', {}, s)))),
                 h('label', { class: 'field' }, 'Luminosità'),

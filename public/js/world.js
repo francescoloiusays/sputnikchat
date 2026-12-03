@@ -4,6 +4,7 @@
 //  botteghe, ponte di legno e castello con l'Arena dei duelli.
 // =====================================================================
 import * as THREE from 'three';
+import { QUALITY, isHigh } from './shared/quality.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ELEMENTS, GATHER, FISH_SPOT, STONES, GRAVES, GRAVES_LEVEL, BOUNTY_BOARD, FOUNTAIN, PHONE_SPOT, CANTO_SEEDS, WHITE_ROOM, TOLL } from './shared/catalog.js';
@@ -294,7 +295,8 @@ export function place(g, x, y, z, ry = 0, rx = 0, rz = 0) {
 export class World {
     constructor(scene, opts = {}) {
         this.scene = scene;
-        this.quality = opts.quality || 'alta';
+        this.quality = opts.quality || 'splendida';
+        this.Q = QUALITY[this.quality] || QUALITY.splendida;
         this.colliders = [];
         this.cameraBlockers = [];
         this.interactables = [];
@@ -303,7 +305,7 @@ export class World {
         this.flames = [];
         this.t = 0;
         const L = new THREE.TextureLoader();
-        const alta = this.quality === 'alta';
+        const alta = isHigh(this.quality);
         const tex = (file, srgb, rx = 1, ry = rx, aniso = alta ? 8 : 4) => { const t = L.load(file); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; return t; };
         // in qualità alta i materiali sono fotografici (Poly Haven, CC0, in public/tex): colore, rilievo e ruvidità
         this.photo = (name, rx = 1, ry = rx) => ({ map: tex(`./tex/${name}_diff.jpg`, true, rx, ry), normalMap: tex(`./tex/${name}_nor.jpg`, false, rx, ry, 4), roughnessMap: tex(`./tex/${name}_rough.jpg`, false, rx, ry, 2), roughness: 1 });
@@ -465,9 +467,9 @@ export class World {
         s.add(this.ambLight = new THREE.AmbientLight('#2a1838', 0.5));
         const moon = this.moonLight = new THREE.DirectionalLight('#b8b0ff', 0.9);
         moon.position.copy(MOON_DIR).multiplyScalar(60);
-        if (this.quality === 'alta') {
+        if (this.Q.shadows) {
             moon.castShadow = true;
-            moon.shadow.mapSize.set(2048, 2048);
+            moon.shadow.mapSize.set(this.Q.shadowSize, this.Q.shadowSize);
             const c = moon.shadow.camera; c.left = c.bottom = -32; c.right = c.top = 32; c.near = 1; c.far = 160;
             moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03;
         }
@@ -556,7 +558,7 @@ export class World {
         g.setIndex(idx);
         g.computeVertexNormals();
         // in qualità alta la grana del suolo è più fitta, si ripete senza cuciture e ha il suo rilievo
-        const fine = this.quality === 'alta' ? tileHeights(512, 5) : null;
+        const fine = this.alta ? tileHeights(512, 5) : null;
         const detail = canvasTex(fine ? 512 : 256, fine ? 512 : 256, (cx, w, h) => {
             const img = cx.createImageData(w, h);
             for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -687,7 +689,7 @@ export class World {
         const frame = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.09, 8, 32), new THREE.MeshStandardMaterial({ color: '#c99a2e', metalness: 0.9, roughness: 0.3 }));
         frame.scale.y = 1.45; frame.position.y = 1.55; mirror.add(frame);
         // il vetro riflette davvero la scena (si accende solo quando sei vicino: costa un secondo disegno)
-        const res = this.quality === 'alta' ? 512 : 256;
+        const res = this.alta ? 512 : 256;
         const glass = new Reflector(new THREE.CircleGeometry(0.74, 40).scale(1, 1.45, 1), { color: 0xb8b0d8, textureWidth: res, textureHeight: Math.round(res * 1.45), clipBias: 0.003 });
         glass.position.set(0, 1.55, 0.012); mirror.add(glass);
         // un alone viola sul bordo, perché resti uno specchio incantato
@@ -745,7 +747,7 @@ export class World {
             return true;
         };
         // alberi morti (3 varianti)
-        const fineTree = this.quality === 'alta', SIDES = fineTree ? 8 : 5;
+        const fineTree = this.alta, SIDES = fineTree ? 8 : 5;
         const makeTree = (seed) => {
             const rr = rng(seed), geos = [];
             const branch = (pos, dir, len, rad, depth) => {
@@ -796,7 +798,7 @@ export class World {
             this.scene.add(im);
         });
         // rocce
-        const rockG = this.quality === 'alta' ? roughRock(2, 7) : new THREE.DodecahedronGeometry(1, 0);
+        const rockG = this.alta ? roughRock(2, 7) : new THREE.DodecahedronGeometry(1, 0);
         const rocks = [];
         tries = 0;
         while (rocks.length < 140 && tries++ < 3000) {
@@ -809,8 +811,8 @@ export class World {
             rocks.push([x, h, z, 0.3 + r() * (h < 0.4 ? 1.3 : 0.8)]);
         }
         this.mapRocks = rocks;
-        const rockM = new THREE.MeshStandardMaterial({ color: '#4d4757', roughness: 0.93, flatShading: this.quality !== 'alta', vertexColors: this.quality === 'alta' });
-        if (this.quality === 'alta') {   // la grana della pietra: scalfitture e crepe fini sulla forma liscia
+        const rockM = new THREE.MeshStandardMaterial({ color: '#4d4757', roughness: 0.93, flatShading: !this.alta, vertexColors: this.alta });
+        if (this.alta) {   // la grana della pietra: scalfitture e crepe fini sulla forma liscia
             const grain = new Relief(9, 256);
             rockM.normalMap = grain.like({ wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, repeat: new THREE.Vector2(1, 1), anisotropy: 4 });
             rockM.normalScale.set(1.4, 1.4);
@@ -937,7 +939,7 @@ export class World {
                 win.position.set(s * 2.6, 1.9, z); win.rotation.y = ry; grp.add(win);
             }
             // luce calda dentro la bottega
-            const lamp = new THREE.PointLight('#ffb070', this.quality === 'alta' ? 14 : 10, 9, 1.4);
+            const lamp = new THREE.PointLight('#ffb070', this.alta ? 14 : 10, 9, 1.4);
             lamp.position.set(0, SH - 0.7, -0.4); grp.add(lamp);
             (this.shopLamps ||= []).push({ l: lamp, base: lamp.intensity });
             this.scene.add(grp);

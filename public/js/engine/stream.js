@@ -17,6 +17,7 @@
 //  F3 mostra il pannello delle prestazioni.
 // =====================================================================
 import * as THREE from 'three';
+import { isHigh } from '../shared/quality.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CELL = 32;
@@ -235,7 +236,7 @@ export class Streamer {
     constructor(app, opts = {}) {
         this.app = app;
         this.scene = app.scene;
-        const alta = opts.quality === 'alta';
+        const alta = isHigh(opts.quality);
         this.alta = alta;
         this.dist = alta ? { small: 70, medium: 130, large: 230 } : { small: 45, medium: 90, large: 160 };
         this.near = 36;              // vicino al giocatore tutto resta acceso (ombre, specchio, alle spalle)
