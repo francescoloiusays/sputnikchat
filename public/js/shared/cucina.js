@@ -85,3 +85,5 @@ export function foodMods(food, now = Date.now()) {
     for (const [m, v] of Object.entries(RICETTE[food.dish].mods)) out[m] = v * k;
     return out;
 }
+// il gioco ai fornelli: una lancetta su un quadrante; dentro la zona dorata (larga ±half) vale 1, poi cala fino a 0 a tre volte quella distanza
+export const dialScore = (pos, zone, half) => { const d = Math.abs(pos - zone); return d <= half ? 1 : Math.max(0, 1 - (d - half) / (2 * half)); };

@@ -1,49 +1,63 @@
 // =====================================================================
 //  LA CUCINA DI NONNA LUX (solo client) · Libro IV, Il Lab dei Ricordi
-//  Il pannello delle ricette e il gioco ai fornelli: tre fasi brevi
-//  (taglia a tempo, mescola tenendo la zona, togli dal fuoco al momento
-//  giusto). La prima volta cucini tu, con Lux che ti guida; dalla seconda
-//  ci pensa lei. Il server controlla ingredienti, tempi e stelle.
+//  Il pannello delle ricette e il gioco ai fornelli. Il gioco ha UNA sola
+//  regola, uguale per tutte e tre le fasi (taglia, mescola, togli dal
+//  fuoco): una lancetta oscilla sul quadrante, premi quando è nella zona
+//  dorata. Ogni fase un po' più svelta. La prima volta cucini tu, con Lux
+//  che ti guida; dalla seconda ci pensa lei. Il server controlla
+//  ingredienti, tempi e stelle.
 // =====================================================================
-import { RICETTE, RICETTE_IDS, COOK, INGR } from './shared/cucina.js';
+import { RICETTE, RICETTE_IDS, COOK, INGR, dialScore } from './shared/cucina.js';
 import { l2Step } from './shared/libro2.js';
 import { h, toast } from './util.js';
 import { iconSVG } from './icons.js';
 
-const SAY = {
-    taglia: ['Più fine, più fine.', 'Il coltello va da solo, se lo lasci fare.', 'Adesso! Brava mano.'],
-    mescola: ['Piano. Il cucchiaio deve stare nel mezzo.', 'Non farla attaccare.', 'Così. Senti come profuma?'],
-    fuoco: ['Guarda il colore, non il tempo.', 'Adesso… quasi…', 'Via dal fuoco!'],
+// le tre fasi, col nome di quello che stai cucinando
+const STEPS = {
+    tofu: ['Taglia le erbe', "Mescola l'acqua della nebbia", 'Togli il tofu dal fuoco'],
+    zuppa: ['Taglia i funghi', 'Mescola la zuppa', 'Togli la zuppa dal fuoco'],
+    pane_ponte: ['Taglia il pane di Tobia', 'Mescola le erbe col pesce', 'Togli la carpa dal fuoco'],
+    cena: ['Taglia tutto, con calma', 'Mescola insieme agli altri', 'Togli dal fuoco: è per Pippo'],
 };
-const PHASE_NAME = { taglia: 'Taglia a tempo', mescola: 'Mescola', fuoco: 'Togli dal fuoco' };
-const PHASE_HINT = { taglia: 'Premi Spazio (o tocca) quando il coltello è nella zona verde', mescola: 'Tieni premuto per alzare il cucchiaio: restaci dentro la zona chiara', fuoco: "Premi quando l'ago è nell'oro" };
+const STEP_IC = ['hammer', 'cauldron', 'fuoco'];
+// ogni fase un po' più difficile: quanto ci mette la lancetta ad andare e tornare, quanto è larga la zona d'oro
+const LEVEL = [{ period: 2.6, half: 0.1 }, { period: 2.1, half: 0.085 }, { period: 1.7, half: 0.07 }];
+const VERDICT = (s) => (s >= 1 ? ['Perfetto!', 'good'] : s >= 0.5 ? ['Buono', 'ok'] : ['Un po\' storto', 'bad']);
+const LUX = {
+    intro: '«Una cosa sola devi guardare: la lancetta. Quando passa sull\'oro, premi. Il resto lo faccio io.»',
+    good: ['«Così si fa.»', '«Mano ferma. Brava mano.»', '«Senti che profumo?»'],
+    ok: ['«Quasi. Va bene lo stesso.»', '«Non male. La prossima un filo prima.»'],
+    bad: ['«Pazienza: si mangia lo stesso.»', '«Guarda l\'oro, non la lancetta.»'],
+    late: '«Ti sei incantat{o}? Ci penso io, questa volta.»',
+};
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const MIN_MS = 6400;    // il server vuole almeno COOK.minMs fra l'inizio e la fine
 
 export class Cucina {
     constructor(app) {
         this.app = app;
         this.on = false;
-        this.canvas = h('canvas', { width: 320, height: 70, class: 'cook-bar' });
+        this.canvas = h('canvas', { width: 420, height: 252, class: 'cook-dial' });
         this.g = this.canvas.getContext('2d');
+        this.head = h('div', { class: 'cook-head' });
+        this.steps = h('div', { class: 'cook-steps' });
         this.title = h('div', { class: 'cook-title' });
         this.say = h('div', { class: 'cook-say' });
-        this.hint = h('div', { class: 'cook-hint' });
+        this.body = h('div', { class: 'cook-body' });
+        this.btn = h('button', { class: 'btn btn-primary cook-go', onclick: () => this.press() });
         this.hud = h('div', { id: 'cook-hud', class: 'hidden' },
-            h('div', { class: 'cook-head', html: iconSVG('flask') }, 'Ai fornelli con Nonna Lux'),
-            this.title, this.canvas, this.say, this.hint,
-            h('div', { class: 'btn-row mid' }, h('button', { class: 'btn btn-sm', onclick: () => this.stop(), html: iconSVG('close') }, 'Lascia stare')));
+            this.head, this.steps, this.title, this.body, this.say,
+            h('div', { class: 'btn-row mid' }, this.btn, h('button', { class: 'btn btn-sm', onclick: () => this.stop(), html: iconSVG('close') }, 'Lascia stare')));
         document.body.append(this.hud);
-        const down = () => { if (!this.on) return; this.holding = true; this.press(); };
         // ai fornelli i tasti sono tutti della cucina: catturati prima del mondo (niente salti, passi o dialoghi)
         addEventListener('keydown', (e) => {
             if (!this.on || e.target.closest?.('input, textarea')) return;
             e.preventDefault(); e.stopPropagation();
-            if (e.code === 'Space' || e.code === 'KeyE') { if (!e.repeat) down(); } else if (e.code === 'Escape') this.stop();
+            if ((e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) this.press(); else if (e.code === 'Escape') this.stop();
         }, true);
-        addEventListener('keyup', (e) => { if (!this.on) return; e.stopPropagation(); if (e.code === 'Space' || e.code === 'KeyE') this.holding = false; }, true);
-        this.canvas.addEventListener('mousedown', down);
-        this.canvas.addEventListener('touchstart', (e) => { e.preventDefault(); down(); }, { passive: false });
-        addEventListener('mouseup', () => { this.holding = false; });
-        addEventListener('touchend', () => { this.holding = false; });
+        addEventListener('keyup', (e) => { if (this.on) e.stopPropagation(); }, true);
+        this.canvas.addEventListener('mousedown', () => this.press());
+        this.canvas.addEventListener('touchstart', (e) => { e.preventDefault(); this.press(); }, { passive: false });
     }
 
     // --- IL PANNELLO: le ricette che conosci, quella che chiede il libro, il piatto che hai in corpo ---
@@ -89,80 +103,99 @@ export class Cucina {
         if (!r.ok) return toast(r.msg, { kind: 'bad', duration: 3500 });
         this.app.panels.close();
         document.exitPointerLock?.();
-        Object.assign(this, { on: true, id: r.id, dish: id, phases: r.phases, pi: -1, scores: [], holding: false });
-        this.hud.classList.remove('hidden');
         this.app.keys = {};   // chi stava camminando si ferma ai fornelli
-        this.next();
+        Object.assign(this, { on: true, id: r.id, dish: id, n: (r.phases || COOK.phases).length, i: 0, scores: [], state: 'intro', t0: performance.now() });
+        this.hud.classList.remove('hidden');
+        this.intro();
         let last = performance.now();
         const loop = (t) => { if (!this.on) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; this.step(dt); this.draw(); requestAnimationFrame(loop); };
         requestAnimationFrame(loop);
     }
-    next() {
-        this.pi++;
-        if (this.pi >= this.phases.length) return this.finish();
-        const k = this.ph = this.phases[this.pi];
-        this.t = 0; this.st = k === 'taglia' ? { sweep: 0, x: 0, zone: 0.3 + Math.random() * 0.5, hits: 0, pressed: false } : k === 'mescola' ? { v: 0.3, inside: 0, total: 0 } : { pos: 0, done: false };
-        this.title.textContent = `${this.pi + 1}/${this.phases.length} · ${PHASE_NAME[k]}`;
-        this.hint.textContent = PHASE_HINT[k];
-        this.say.textContent = '«' + SAY[k][0] + '»';
+    // la schermata d'inizio: che cosa cucini, con cosa, e l'unica regola
+    intro() {
+        const R = RICETTE[this.dish];
+        this.head.replaceChildren(h('span', { html: iconSVG('flask') }), R.name);
+        this.title.textContent = 'Tre passi, una regola sola';
+        this.body.replaceChildren(h('div', { class: 'cook-intro' },
+            h('div', { class: 'cook-ingr' }, Object.entries(R.need).map(([k, q]) => h('span', { class: 'chip', html: iconSVG(INGR[k].icon) }, `${q} × ${INGR[k].name}`))),
+            h('p', { class: 'cook-rule' }, 'La lancetta va avanti e indietro. ', h('b', {}, 'Premi quando passa sulla zona dorata.'), ' Spazio, clic o tocco: va bene tutto.')));
+        this.say.textContent = gx(LUX.intro, this.app);
+        this.btn.textContent = 'Comincia'; this.btn.disabled = false;
+        this.renderSteps();
+    }
+    renderSteps() {
+        const names = STEPS[this.dish] || ['Taglia', 'Mescola', 'Togli dal fuoco'];
+        this.steps.replaceChildren(...names.slice(0, this.n).map((nm, k) => {
+            const sc = this.scores[k], v = sc != null ? VERDICT(sc) : null;
+            return h('div', { class: 'cook-step' + (k === this.i && this.state !== 'intro' && sc == null ? ' now' : '') + (v ? ' ' + v[1] : '') },
+                h('span', { html: iconSVG(STEP_IC[k] || 'flask') }), h('b', {}, `${k + 1}`), ' ', nm, v ? h('i', {}, v[0]) : null);
+        }));
+    }
+    // un passo: la lancetta parte, la zona dorata è in un posto nuovo
+    begin() {
+        const L = LEVEL[Math.min(this.i, LEVEL.length - 1)];
+        Object.assign(this, { state: 'play', t: 0, period: L.period, half: L.half, zone: 0.25 + Math.random() * 0.5, pos: 0, hit: null });
+        this.title.textContent = `${this.i + 1}/${this.n} · ${(STEPS[this.dish] || [])[this.i] || 'Ai fornelli'}`;
+        this.body.replaceChildren(this.canvas);
+        this.btn.textContent = 'Adesso!'; this.btn.disabled = false;
+        this.renderSteps();
     }
     press() {
-        const s = this.st;
-        if (this.ph === 'taglia' && !s.pressed) {
-            s.pressed = true;
-            if (Math.abs(s.x - s.zone) < 0.09) { s.hits++; this.say.textContent = '«' + SAY.taglia[2] + '»'; this.app.audio.play('pick'); }
-            else this.say.textContent = '«' + SAY.taglia[1] + '»';
-        } else if (this.ph === 'fuoco' && !s.done) {
-            s.done = true;
-            const sc = Math.max(0, 1 - Math.abs(s.pos - 0.78) / 0.3);
-            this.say.textContent = '«' + (sc > 0.7 ? SAY.fuoco[2] : SAY.fuoco[1]) + '»';
-            this.scores.push(sc);
-            setTimeout(() => this.on && this.next(), 700);
-        }
+        if (!this.on) return;
+        if (this.state === 'intro') return this.begin();
+        if (this.state !== 'play' || this.t < 0.35) return;   // un attimo per vedere dove va la lancetta
+        this.judge(dialScore(this.pos, this.zone, this.half), false);
+    }
+    judge(sc, late) {
+        this.scores.push(sc); this.hit = this.pos; this.state = 'shown'; this.t = 0;
+        const v = VERDICT(sc);
+        this.say.textContent = gx(late ? LUX.late : pick(LUX[v[1]]), this.app);
+        this.app.audio.play(sc >= 1 ? 'pick' : sc >= 0.5 ? 'coin' : 'close');
+        this.btn.disabled = true;
+        this.renderSteps();
     }
     step(dt) {
-        const s = this.st;
-        this.t += dt;
-        if (this.ph === 'taglia') {
-            s.x += dt * 0.9;
-            if (s.x >= 1) {   // un colpo per passata, cinque passate
-                s.sweep++; s.x = 0; s.pressed = false; s.zone = 0.2 + Math.random() * 0.65;
-                if (s.sweep >= 5) { this.scores.push(s.hits / 5); this.next(); }
-            }
-        } else if (this.ph === 'mescola') {
-            s.v = Math.max(0, Math.min(1, s.v + (this.holding ? 1.1 : -0.85) * dt));
-            const c = 0.5 + 0.3 * Math.sin(this.t * 1.3);
-            s.total += dt; if (Math.abs(s.v - c) < 0.12) s.inside += dt;
-            if (this.t > 2.5 && this.say.textContent.includes('Piano')) this.say.textContent = '«' + SAY.mescola[s.inside / s.total > 0.6 ? 2 : 1] + '»';
-            if (s.total >= 5) { this.scores.push(s.inside / s.total); this.next(); }
-        } else if (this.ph === 'fuoco' && !s.done) {
-            s.pos = 0.5 - 0.5 * Math.cos(this.t * 3.2);
-            if (this.t > 4) { s.done = true; this.scores.push(0); this.say.textContent = '«Si è bruciato un po\'. Pazienza: si mangia lo stesso.»'; setTimeout(() => this.on && this.next(), 700); }
+        if (this.state === 'play') {
+            this.t += dt;
+            this.pos = 0.5 - 0.5 * Math.cos(this.t / this.period * Math.PI * 2);
+            if (this.t > this.period * 3) this.judge(0.3, true);   // non hai premuto: Lux ti aiuta, ma vale poco
+        } else if (this.state === 'shown') {
+            this.t += dt;
+            if (this.t > 1.1) { this.i++; if (this.i < this.n) this.begin(); else this.finish(); }
         }
     }
+    // il quadrante: un mezzo cerchio di legno, la zona d'oro, la lancetta
     draw() {
-        const g = this.g, W = 320, H = 70, s = this.st;
+        if (this.state !== 'play' && this.state !== 'shown') return;
+        const g = this.g, W = 420, H = 252, cx = W / 2, cy = 226, R = 170, a = (p) => Math.PI + p * Math.PI;
         g.clearRect(0, 0, W, H);
-        g.fillStyle = '#2a1e16'; g.fillRect(0, 18, W, 34);
-        if (this.ph === 'taglia') {
-            g.fillStyle = '#5fd38a'; g.fillRect((s.zone - 0.09) * W, 18, 0.18 * W, 34);
-            g.fillStyle = '#f0e8d8'; g.fillRect(s.x * W - 2, 10, 4, 50);
-            g.fillStyle = '#c9b8ff'; g.font = '12px sans-serif'; g.fillText(`${s.sweep + 1}/5 · tagli giusti ${s.hits}`, 6, 66);
-        } else if (this.ph === 'mescola') {
-            const c = 0.5 + 0.3 * Math.sin(this.t * 1.3);
-            g.fillStyle = 'rgba(240,224,180,0.45)'; g.fillRect((c - 0.12) * W, 18, 0.24 * W, 34);
-            g.fillStyle = '#ffb347'; g.beginPath(); g.arc(s.v * W, 35, 9, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#c9b8ff'; g.font = '12px sans-serif'; g.fillText(`${Math.round(100 * s.inside / Math.max(0.01, s.total))}% nel mezzo`, 6, 66);
-        } else if (this.ph === 'fuoco') {
-            const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#3a2a1a'); gr.addColorStop(0.78, '#e8b84a'); gr.addColorStop(1, '#3a0a0a');
-            g.fillStyle = gr; g.fillRect(0, 18, W, 34);
-            g.strokeStyle = '#ffe9a8'; g.lineWidth = 2; g.strokeRect((0.78 - 0.06) * W, 18, 0.12 * W, 34);
-            g.fillStyle = '#f0e8d8'; g.fillRect(s.pos * W - 2, 10, 4, 50);
-        }
+        g.lineCap = 'butt';
+        g.lineWidth = 38; g.strokeStyle = '#3a2618'; g.beginPath(); g.arc(cx, cy, R, Math.PI, 2 * Math.PI); g.stroke();
+        g.lineWidth = 2; g.strokeStyle = '#6a4a30';
+        for (let k = 0; k <= 20; k++) { const an = a(k / 20); g.beginPath(); g.moveTo(cx + Math.cos(an) * (R - 19), cy + Math.sin(an) * (R - 19)); g.lineTo(cx + Math.cos(an) * (R - 11), cy + Math.sin(an) * (R - 11)); g.stroke(); }
+        // la zona dorata (più chiara al centro), con un alone
+        g.save(); g.shadowColor = '#ffcf5a'; g.shadowBlur = 18;
+        g.lineWidth = 38; g.strokeStyle = '#e8b84a'; g.beginPath(); g.arc(cx, cy, R, a(this.zone - this.half), a(this.zone + this.half)); g.stroke(); g.restore();
+        g.lineWidth = 14; g.strokeStyle = '#fff0b8'; g.beginPath(); g.arc(cx, cy, R, a(this.zone - this.half * 0.35), a(this.zone + this.half * 0.35)); g.stroke();
+        const za = a(this.zone);
+        g.fillStyle = '#ffe9a8'; g.font = 'bold 15px Cinzel, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('ORO', cx + Math.cos(za) * (R + 32), cy + Math.sin(za) * (R + 30));
+        // la lancetta
+        const p = this.state === 'shown' ? this.hit : this.pos, na = a(p);
+        const col = this.state === 'shown' ? { good: '#7fe89a', ok: '#ffd76a', bad: '#ff8a7a' }[VERDICT(this.scores[this.scores.length - 1])[1]] : '#f6ecd8';
+        g.lineCap = 'round'; g.lineWidth = 6; g.strokeStyle = col;
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(na) * (R + 12), cy + Math.sin(na) * (R + 12)); g.stroke();
+        g.fillStyle = '#8a6a2e'; g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2); g.fill();
+        g.fillStyle = col; g.beginPath(); g.arc(cx, cy, 6, 0, Math.PI * 2); g.fill();
+        if (this.state === 'shown') { g.fillStyle = col; g.font = 'bold 30px Cinzel, Georgia, serif'; g.fillText(VERDICT(this.scores[this.scores.length - 1])[0], cx, cy - 62); }
     }
     async finish() {
+        this.state = 'done'; this.btn.disabled = true;
+        const wait = MIN_MS - (performance.now() - this.t0);
+        if (wait > 0) await new Promise(r => setTimeout(r, wait));
+        if (!this.on) return;
         this.on = false;
-        const score = this.scores.reduce((a, b) => a + b, 0) / Math.max(1, this.scores.length);
+        const score = this.scores.reduce((s, x) => s + x, 0) / Math.max(1, this.scores.length);
         const r = await this.app.net.request('cook:done', { id: this.id, score });
         this.hud.classList.add('hidden');
         if (!r.ok) return toast(r.msg, { kind: 'bad', duration: 3500 });
@@ -173,8 +206,10 @@ export class Cucina {
     }
     stop() {
         if (!this.on) return;
-        this.on = false;
+        this.on = false; this.state = 'off';
         this.hud.classList.add('hidden');
         toast('Lux spegne il fuoco. «Gli ingredienti restano: riproviamo quando vuoi.»', { duration: 3000 });
     }
 }
+// accordo al maschile o al femminile, come nel libro
+function gx(txt, app) { return String(txt).replace(/\{o\}/g, app.me?.appearance?.sex === 'f' ? 'a' : 'o'); }

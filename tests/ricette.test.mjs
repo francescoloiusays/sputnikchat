@@ -27,3 +27,10 @@ test('dal punteggio alle stelle', () => {
 test('le costanti della cucina', () => {
     assert.equal(COOK.daily, 3); assert.equal(COOK.durMs, 30 * 60 * 1000); assert.deepEqual(COOK.star, [0.8, 0.9, 1]);
 });
+test('il quadrante: dentro la zona dorata vale 1, poi cala fino a 0', async () => {
+    const { dialScore } = await import('../public/js/shared/cucina.js');
+    assert.equal(dialScore(0.5, 0.5, 0.1), 1);
+    assert.equal(dialScore(0.59, 0.5, 0.1), 1);
+    assert.ok(Math.abs(dialScore(0.7, 0.5, 0.1) - 0.5) < 1e-9);
+    assert.equal(dialScore(0.9, 0.5, 0.1), 0);
+});
