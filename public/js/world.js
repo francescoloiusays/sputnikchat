@@ -178,7 +178,7 @@ const SKY_FS = `
         float zen = dot(sunDir, up);
         float sunE = 1000.0 * max(0.0, 1.0 - exp(-((PI / 1.95) - acos(clamp(zen, -1.0, 1.0))) / 1.5));
         float fade = 1.0 - clamp(1.0 - exp(sunDir.y), 0.0, 1.0);
-        float rC = rayleigh - (1.0 * (1.0 - fade));
+        float rC = max(rayleigh - (1.0 - fade), 0.05);   // mai negativo: altrimenti le potenze danno NaN (e il bagliore annerisce tutto)
         vec3 bR = totalRayleigh * rC, bM = totalMie(turbidity) * mie;
         float za = acos(max(0.0, dot(up, dir)));
         float inv = 1.0 / (cos(za) + 0.15 * pow(93.885 - ((za * 180.0) / PI), -1.253));
@@ -186,11 +186,11 @@ const SKY_FS = `
         vec3 Fex = exp(-(bR * sR + bM * sM));
         float c = dot(dir, sunDir);
         vec3 betaR = bR * rayleighPhase(c * 0.5 + 0.5), betaM = bM * hgPhase(c, mieG);
-        vec3 Lin = pow(sunE * ((betaR + betaM) / (bR + bM)) * (1.0 - Fex), vec3(1.5));
-        Lin *= mix(vec3(1.0), pow(sunE * ((betaR + betaM) / (bR + bM)) * Fex, vec3(0.5)), clamp(pow(1.0 - dot(up, sunDir), 5.0), 0.0, 1.0));
+        vec3 Lin = pow(max(sunE * ((betaR + betaM) / (bR + bM)) * (1.0 - Fex), 0.0), vec3(1.5));
+        Lin *= mix(vec3(1.0), pow(max(sunE * ((betaR + betaM) / (bR + bM)) * Fex, 0.0), vec3(0.5)), clamp(pow(max(1.0 - dot(up, sunDir), 0.0), 5.0), 0.0, 1.0));
         vec3 L0 = vec3(0.1) * Fex;
         vec3 col = (Lin + L0) * 0.04 + vec3(0.0, 0.0003, 0.00075);
-        return pow(col, vec3(1.0 / (1.2 + 1.2 * fade)));
+        return pow(max(col, 0.0), vec3(1.0 / (1.2 + 1.2 * fade)));
     }
     void main() {
         vec3 dir = normalize(vDir); float y = dir.y;
@@ -199,7 +199,8 @@ const SKY_FS = `
         g = mix(g, mid, smoothstep(0.08, 0.35, y));
         g = mix(g, top, smoothstep(0.3, 0.85, y));
         // di giorno l'atmosfera vera; al crepuscolo si fondono; la vena viola tinge tramonto, notte e nebbia
-        vec3 phys = preetham(vec3(dir.x, max(y, 0.0) + 0.001, dir.z)) * gain;
+        vec3 phys = preetham(normalize(vec3(dir.x, max(y, 0.0) + 0.001, dir.z))) * gain;
+        if (any(isnan(phys)) || any(isinf(phys))) phys = haze;   // nessun NaN nei riflessi: il bagliore lo spanderebbe su tutto
         float w = smoothstep(0.05, 0.85, day) * (1.0 - 0.45 * violet);
         vec3 col = mix(g, phys, w);
         float lum = dot(col, vec3(0.3, 0.59, 0.11));
@@ -208,7 +209,7 @@ const SKY_FS = `
         // la foschia: all'orizzonte il cielo diventa nebbia, dello stesso colore della nebbia della scena
         float band = 1.0 - smoothstep(-0.03, 0.1 + 0.32 * hazeAmt, y);
         col = mix(col, haze, clamp(band * (0.35 + 0.65 * hazeAmt), 0.0, 1.0));
-        if (y < 0.0) col = mix(col, haze, smoothstep(0.0, -0.08, y));
+        if (y < 0.0) col = mix(col, haze, 1.0 - smoothstep(-0.08, 0.0, y));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

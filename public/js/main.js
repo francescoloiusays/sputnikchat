@@ -4,6 +4,8 @@
 // =====================================================================
 import * as THREE from 'three';
 import { QUALITY, QUALITY_IDS, qualityOf, isHigh } from './shared/quality.js';
+import './nebbia.js';                       // la nebbia d'altezza: prima che si compili qualsiasi materiale
+import { Raggi } from './raggi.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -441,7 +443,8 @@ class Game {
         r.setPixelRatio(Math.min(devicePixelRatio, Q.pixelRatio));
         r.setSize(innerWidth, innerHeight);
         r.outputColorSpace = THREE.SRGBColorSpace;
-        r.toneMapping = THREE.ACESFilmicToneMapping;
+        // AgX: le luci forti (lanterne, sole nella foschia) restano naturali invece di bruciare in giallo
+        r.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
         r.toneMappingExposure = 1.05;
         r.shadowMap.enabled = Q.shadows;
         r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -459,7 +462,10 @@ class Game {
             // un po' più vero (vedi realism.js): ombra di contatto e cielo riflesso sui materiali
             if (Q.gtao) this.composer.addPass(this.contact = new ContactShade(this.scene, this.camera, innerWidth, innerHeight));
             this.skyProbe = new SkyProbe(r);
-            this.composer.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.55, 0.86));
+            this.skyProbe.setSky(this.sky.userData.mat);   // nei riflessi lo stesso cielo che si vede
+            if (Q.rays) { this.raggi = new Raggi(this); this.composer.addPass(this.raggi.pass); }
+            // bagliore solo sulle luci vere (lanterne, fuochi, sole), non su tutto
+            this.composer.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.95));
             this.composer.addPass(new OutputPass());
             // gli effetti lavorano su un'immagine a parte e lì l'antialias della scheda video non arriva:
             // un ultimo passaggio leggero ammorbidisce i bordi seghettati
@@ -1582,7 +1588,7 @@ class Game {
             this.world.update(dt, this.camera.position);
             for (const p of this.players.values()) p.update(dt, this.camera.position);
             this.stream?.update(dt, this.camera, this.camera.position);
-            if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+            if (this.composer) { this.raggi?.update(this.env.state, this.camera); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
             return;
         }
         if (this.mode === 'world') this.updatePlayer(dt);
@@ -1615,7 +1621,7 @@ class Game {
             this.updatePrompt();
         }
         this.stream?.update(dt, this.camera, this.player.pos);
-        if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+        if (this.composer) { this.raggi?.update(this.env.state, this.camera); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
     }
 
     // --- CIELO: ora dell'isola e meteo, uguali per tutti (vedi sky.js) ---
@@ -1627,9 +1633,10 @@ class Game {
         // Luminosità (Opzioni): esposizione più alta e ombre meno profonde
         const b = this.local.settings.bright ?? 1, boost = Math.max(0, b - 1) * 0.35;
         this.renderer.toneMappingExposure = 1.05 * b * (1 + 0.08 * S.day);
-        if (this.bloom) this.bloom.strength = 0.5 - 0.2 * S.day;
+        if (this.bloom) this.bloom.strength = 0.35 - 0.15 * S.day;
         // il cielo riflesso: al chiuso ne entra poco
         const duel = this.mode === 'duel' && this.duel;
+        if (!duel && this.world) applySky(this.sky, S, this.world.t);   // prima il cielo, poi la sua luce nei riflessi
         const envTex = this.skyProbe ? this.skyProbe.update(dt, S, !duel && this.world?.indoor ? 0.18 : 0.55) : null;
         if (duel) { this.duel.scene.environment = envTex; this.duel.envOn = !!envTex; this.duel.applyEnv?.(S, boost); }
         else if (this.world) {

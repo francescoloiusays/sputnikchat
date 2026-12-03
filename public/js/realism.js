@@ -34,17 +34,25 @@ export class SkyProbe {
         this.target = null; this.sig = ''; this.wait = 0;
     }
     get texture() { return this.target ? this.target.texture : null; }
+    // il cielo vero (world.js makeSky) al posto della cupola a quattro colori: stessa atmosfera nei riflessi
+    setSky(mat) {
+        this.scene.clear();
+        this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), mat));
+        this.skyMat = mat;
+    }
     // S = stato del cielo (sky.js); gain = quanta luce d'ambiente arriva (al chiuso meno)
     update(dt, S, gain = 1) {
         this.wait -= dt;
         if (this.wait > 0 || S.flash > 0.01) return this.texture;
         const u = this.mat.uniforms, q = (c) => ((c.r * 48) | 0) + ',' + ((c.g * 48) | 0) + ',' + ((c.b * 48) | 0);
-        const sig = [q(S.sky[0]), q(S.sky[1]), q(S.sky[2]), q(S.sky[3]), q(S.hemiG), gain.toFixed(2)].join('|');
+        const sig = [q(S.sky[0]), q(S.sky[1]), q(S.sky[2]), q(S.sky[3]), q(S.hemiG), q(S.fog), gain.toFixed(2), (S.sunDir.x * 20 | 0) + ',' + (S.sunDir.y * 20 | 0), (S.day * 20 | 0)].join('|');
         if (sig === this.sig) return this.texture;
         this.sig = sig; this.wait = 2.5;
-        u.top.value.copy(S.sky[0]); u.mid.value.copy(S.sky[1]); u.low.value.copy(S.sky[2]); u.hor.value.copy(S.sky[3]);
-        u.ground.value.copy(S.hemiG).multiplyScalar(0.6);
-        u.gain.value = gain;
+        if (!this.skyMat) {
+            u.top.value.copy(S.sky[0]); u.mid.value.copy(S.sky[1]); u.low.value.copy(S.sky[2]); u.hor.value.copy(S.sky[3]);
+            u.ground.value.copy(S.hemiG).multiplyScalar(0.6);
+            u.gain.value = gain;
+        } else this.skyMat.uniforms.gain.value = 0.42 * gain / 0.55;   // al chiuso entra meno cielo
         const old = this.target;
         this.target = this.pmrem.fromScene(this.scene, 0, 0.1, 50);
         old?.dispose();
