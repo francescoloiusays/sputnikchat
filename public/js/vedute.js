@@ -22,10 +22,25 @@ export function applyVeduta(app, id) {
     const V = VEDUTE[id];
     if (!V) return false;
     const pos = new THREE.Vector3(...V.pos), look = new THREE.Vector3(...V.look);
+    // le vedute dentro una bottega: il giocatore entra davvero, così la stanza è trattata come nel gioco
+    const inShop = (id, lz) => {
+        const S = app.world.shops.find(s => s.id === id);
+        app.player.pos.set(S.cfg.x + lz * Math.sin(S.cfg.ry), S.cfg.h, S.cfg.z + lz * Math.cos(S.cfg.ry));
+    };
+    if (app.interior) {
+        // fuori dalla porta, altrimenti il gioco ci fa rientrare subito
+        const S = app.world.shops.find(s => s.grp && app.interior.groups?.includes(s.grp));
+        app.interiors.leave(true);
+        if (S && app.player) inShop(S.id, S.d / 2 + 1.5);
+    }
+    if (V.inside && app.player && app.interiors) { inShop(V.inside, 1.2); app.interiors.update(); }
     // il proprio personaggio non entra nella foto
     app.camOverride = () => { app.camera.position.copy(pos); app.camera.lookAt(look); if (app.myChar?.root) app.myChar.root.visible = false; };
-    // chi passa davanti all'obiettivo (viandanti, NPC) non entra nella foto
-    app.scene.onBeforeRender = () => { for (const c of app.scene.children) if (c.isGroup && c !== app.sky && c.position.distanceTo(app.camera.position) < 3.5) c.visible = false; };
+    // chi passa davanti all'obiettivo (viandanti, NPC) non entra nella foto; la stanza in cui si è entrati sì
+    app.scene.onBeforeRender = () => {
+        const keep = app.interior?.groups || [];
+        for (const c of app.scene.children) if (c.isGroup && c !== app.sky && !keep.includes(c) && c.position.distanceTo(app.camera.position) < 3.5) c.visible = false;
+    };
     document.body.classList.add('veduta');
     return true;
 }
