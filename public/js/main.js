@@ -1642,6 +1642,7 @@ class Game {
         else if (this.world) {
             this.scene.environment = envTex; this.world.envOn = !!envTex;
             this.world.applyEnv(S, boost);
+            if (this.world.lagoon) { this.world.lagoon.stream = this.stream; this.world.lagoon.sky = this.sky; this.world.lagoon.update(dt, S, this.camera); }
             if (this.cutFog != null && this.scene.fog) this.scene.fog.density = this.cutFog;
             applySky(this.sky, S, this.world.t);
             this.precip?.update(dt, this.camera.position, S, this.world.indoor);

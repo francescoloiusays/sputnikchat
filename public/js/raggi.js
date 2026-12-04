@@ -64,7 +64,7 @@ export class Raggi {
         const onScreen = 1 - Math.min(1, Math.max(0, (off - 1.0) / 0.6));   // si spegne quando il sole esce dall'inquadratura
         const haze = Math.max(0.2, Math.min(1, Math.max(0, (S.fogD - 0.0022) / 0.006))) * (1 - S.rain * 0.7);   // un filo di foschia c'è sempre, sulla laguna
         const low = 1 - Math.min(1, Math.max(0, (dir.y - 0.15) / 0.6));      // più forti col sole basso
-        const k = useSun ? S.sunVis * (0.35 + 0.65 * low) : 0.25 * S.moonVis;
+        const k = useSun ? S.sunVis * (0.35 + 0.65 * low) : 0.12 * S.moonVis;
         U.intensity.value = front ? 8 * k * haze * onScreen : 0;
         U.sunUV.value.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5);
         U.aspect.value = camera.aspect;

@@ -5,6 +5,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { QUALITY, isHigh } from './shared/quality.js';
+import { makeLagoon } from './acqua.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ELEMENTS, GATHER, FISH_SPOT, STONES, GRAVES, GRAVES_LEVEL, BOUNTY_BOARD, FOUNTAIN, PHONE_SPOT, CANTO_SEEDS, WHITE_ROOM, TOLL } from './shared/catalog.js';
@@ -391,6 +392,7 @@ export class World {
         this.buildPlaces();
         this.buildMapImage();
         if (alta) this.buildGrass();
+        for (const m of this.grass?.meshes || []) m.userData.noReflect = true;   // l'erba non serve nel riflesso dell'acqua
     }
 
     // --- ALTEZZE ---
@@ -628,6 +630,7 @@ export class World {
         mesh.receiveShadow = true;
         this.scene.add(mesh);
         this.terrain = mesh;
+        mesh.userData.reflect = true;   // la riva si specchia nell'acqua vera
         // heightmap per l'acqua (schiuma e bassi fondali)
         const data = new Uint8Array(n * n);
         for (let i = 0; i < n * n; i++) data[i] = Math.max(0, Math.min(255, (this.H[i] + 8) / 16 * 255));
@@ -659,7 +662,10 @@ export class World {
         this.waterMat = makeWaterMaterial(this.heightTex, [MIN_X, MIN_Z, MAX_X, MAX_Z]);
         const w = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), this.waterMat);
         w.rotation.x = -Math.PI / 2;
-        w.position.y = 0;
+        // in Splendida e Ultra da vicino c'è l'acqua vera (acqua.js): questa resta per il lontano, un filo più sotto
+        this.lagoon = this.Q.water !== 'base' ? makeLagoon(null, this.Q.water, this, [MIN_X, MIN_Z, MAX_X, MAX_Z]) : null;
+        w.position.y = this.lagoon ? -0.04 : 0;
+        if (this.lagoon) this.scene.add(this.lagoon.mesh);
         w.renderOrder = 1;
         w.userData.aoKeep = true;   // la laguna conta per l'ombra di contatto: pali e rive vi si appoggiano
         this.scene.add(w);
@@ -1346,6 +1352,8 @@ export class World {
         for (const s of [-1, 1]) for (let z = z0; z <= z1; z += 3.5) g.push(new THREE.CylinderGeometry(0.12, 0.14, 3, 12).translate(x + s * (w / 2), y - 1.2, z));
         const dock = new THREE.Mesh(mergeGeometries(g), this.matWood);
         dock.castShadow = dock.receiveShadow = true;
+        dock.userData.reflect = true;
+        this.dockBase = [dock];
         this.scene.add(dock);
         this.addBox(x, (z0 + z1) / 2, w, z1 - z0 + 0.5, -3, y + 0.05, 0, { deck: true });
         // barchetta
@@ -1354,10 +1362,14 @@ export class World {
         hull.rotation.set(Math.PI / 2, 0, Math.PI); hull.scale.set(1, 1, 0.5);
         boat.add(hull);
         boat.position.set(x + 2.6, 0.15, z1 - 3); boat.rotation.y = 0.1;
-        this.scene.add(boat);
+        boat.userData.reflect = true;
+        this.scene.add(boat); this.dockBase.push(boat);
         this.animated.push((dt, t) => { boat.position.y = 0.15 + Math.sin(t * 1.2) * 0.06; boat.rotation.z = Math.sin(t * 0.9) * 0.05; });
         this.addTorch(x - w / 2 - 0.1, y + 1.95, z1, true, 0.9, { cup: true });
+        // la lanterna in punta si specchia nell'acqua vera
+        this.lagoon?.setLights([{ position: new THREE.Vector3(x - w / 2 - 0.1, y + 1.95, z1), color: 0xffb070, power: 26, radius: 0.18 }]);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 12), this.matWood); pole.position.set(x - w / 2 - 0.1, y + 0.8, z1); this.scene.add(pole);
+        pole.userData.reflect = true; this.dockBase.push(pole);
         // il posto del pescatore: un secchio, una cassa e due canne appoggiate
         const fg = [];
         fg.push(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 18).translate(x + 0.85, y + 0.22, z1 - 1.1));
@@ -1365,6 +1377,7 @@ export class World {
         for (const dx of [0.62, 0.78]) fg.push(new THREE.CylinderGeometry(0.015, 0.025, 2.3, 10).rotateX(-0.28).translate(x + dx, y + 1.1, z1 - 2.55));
         const fm = new THREE.Mesh(mergeGeometries(fg), this.matWood);
         fm.castShadow = true; this.scene.add(fm);
+        fm.userData.reflect = true; this.dockBase.push(fm);
         this.addBox(x + 0.8, z1 - 2.1, 0.6, 0.5, y, y + 0.5);
         this.interactables.push({ id: 'pesca', x: FISH_SPOT.x, z: FISH_SPOT.z, r: 2.6, label: 'Pesca nella Nebbia: Perle, pesci e bottiglie' });
     }
