@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { WAVES, WIND_MAX, waveHeight } from './shared/onde.js';
+import { hideInMirror } from './shared/riflesso.js';
 
 const waveTerms = WAVES.map(([x, z, speed, amp]) => 'vec3(' + [x, z, speed].map(n => n.toFixed(3)).join(',') + '), ' + amp.toFixed(3));
 const SWELL = `
@@ -185,15 +186,21 @@ export function makeLagoon(app, tier, W, bounds) {
     const api = { reflectRange: full ? 70 : 45, stream: null, sky: null };
     // Nel riflesso entra solo ciò che conta: il cielo, il terreno, ciò che è marcato userData.reflect
     // (il Molo, le barche, le lanterne) e i personaggi vicini. Il resto dell'isola raddoppierebbe il costo.
+    // Le celle dello streaming stanno all'origine: decide la loro sfera (shared/riflesso.js).
+    const cellOf = new WeakMap(), q = {};
     mesh.onBeforeRender = function (renderer, scene, camera) {
+        if (scene.overrideMaterial) return;    // la passata dell'ombra di contatto: il riflesso è già fatto
         skip.length = 0;
-        const R = api.reflectRange;
+        const R = api.reflectRange, cp = camera.position;
+        if (api.stream) for (const b of api.stream.list) cellOf.set(b.g, b);
         for (const c of scene.children) {
-            if (!c.visible || c === mesh || c === api.sky || c.isLight || c.userData.reflect) continue;
-            const near = c.isGroup && c.position.lengthSq() > 1 && c.position.distanceTo(camera.position) < R;   // personaggi, barche, oggetti messi lì
-            if (!near) { skip.push(c); c.visible = false; }
+            if (!c.visible || c === mesh || c === api.sky || c.isLight) continue;
+            const b = cellOf.get(c);
+            q.reflect = !!c.userData.reflect; q.isGroup = !!c.isGroup; q.cell = !!b;
+            q.posLenSq = c.position.lengthSq(); q.dist = c.position.distanceTo(cp);
+            q.cellDist = b ? b.sphere.center.distanceTo(cp) - b.sphere.radius : 0;
+            if (hideInMirror(q, R)) { skip.push(c); c.visible = false; }
         }
-        if (api.stream) for (const b of api.stream.list) if (b.g.visible && b.sphere.center.distanceTo(camera.position) - b.sphere.radius > R) { skip.push(b.g); b.g.visible = false; }
         scene.traverse(o => { if (o.visible && (o.userData.noReflect || o.isSprite || o.isPoints)) { skip.push(o); o.visible = false; } });
         reflect.call(mesh, renderer, scene, camera);
         for (const o of skip) o.visible = true;

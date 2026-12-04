@@ -18,6 +18,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { isHigh } from '../shared/quality.js';
+import { farToggle, suppress as suppressVis } from '../shared/hlod.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CELL = 32;
@@ -283,6 +284,24 @@ export class Streamer {
         }
         this.stats.total = this.buckets.size;
     }
+    // una regione in alta definizione spegne pezzi vecchi (o li rende): restano spenti anche quando
+    // la cella torna vicina, e i blocchi fusi delle celle toccate si rifanno senza di loro
+    suppress(objs, on) {
+        suppressVis(objs, on);
+        const touched = new Set();
+        for (const o of objs) for (const b of this.list) { let p = o; while (p && p !== b.g) p = p.parent; if (p) touched.add(b); }
+        for (const b of touched) this.rebuildProxy(b);
+    }
+    rebuildProxy(b) {
+        if (b.hlod) {
+            if (b.far) farToggle(b.hlod.hidden, false);
+            b.g.remove(b.hlod.proxy);
+            b.hlod.proxy.traverse(c => c.geometry?.dispose());
+        }
+        b.hlod = buildProxy(b.g);
+        if (b.far && b.hlod) { b.hlod.proxy.visible = true; farToggle(b.hlod.hidden, true); }
+        else b.far = false;
+    }
     place(o) {
         // chi si piazza da solo nello shader (erba, nuvole, pioggia: frustumCulled = false e posizione
         // calcolata dalla telecamera) non ha un posto vero: resta sempre acceso.
@@ -369,10 +388,7 @@ export class Streamer {
                 b.far = far;
                 b.hlod.proxy.visible = far;
                 // al ritorno ogni pezzo riprende lo stato che aveva (il gioco può averlo nascosto)
-                for (const m of b.hlod.hidden) {
-                    if (far) { m.userData.wasVisible = m.visible; m.visible = false; }
-                    else m.visible = m.userData.wasVisible ?? true;
-                }
+                farToggle(b.hlod.hidden, far);
             }
         }
         this.stats.visible = vis;

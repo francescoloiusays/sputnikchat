@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { moloUrl, MOLO_DECK } from '../shared/molo.js';
+import { moloUrl, MOLO_DECK, texturesOf } from '../shared/molo.js';
+import { suppress } from '../shared/hlod.js';
 import { waveHeight } from '../shared/onde.js';
 import { BARCA } from '../shared/mare.js';
 import { QUALITY } from '../shared/quality.js';
@@ -89,6 +90,7 @@ export async function buildMolo(app, tier) {
             o.traverse(c => {
                 if (!c.isMesh) return;
                 c.castShadow = c.receiveShadow = i < 2;
+                for (const mm of [].concat(c.material)) disposables.push(mm, ...texturesOf(mm));   // gli originali e le loro texture
                 if (masks) c.material = Array.isArray(c.material) ? c.material.map(mm => useMasks(mm, masks)) : useMasks(c.material, masks);
                 disposables.push(c.geometry, ...[].concat(c.material));
             });
@@ -146,16 +148,18 @@ export async function buildMolo(app, tier) {
     lightTick();
     W.animated.push(lightTick);
 
-    // il vecchio resta pronto: si nasconde solo ora che il nuovo c'è
-    const hidden = [...(W.dockBase || []), ...(W.barcaShell || []), ...(W.dockTorch || [])].filter(o => o && o.visible);
-    for (const o of hidden) o.visible = false;
+    // il vecchio resta pronto: si spegne solo ora che il nuovo c'è, e resta spento anche quando lo
+    // streaming riaccende la sua cella (i blocchi fusi da lontano si rifanno senza di lui)
+    const old = [...(W.dockBase || []), ...(W.barcaShell || []), ...(W.dockTorch || [])].filter(Boolean);
+    const hideOld = (on) => (app.stream ? app.stream.suppress(old, on) : suppress(old, on));
+    hideOld(true);
 
     return {
         group,
         dispose() {
             for (const fn of [tick, lightTick]) { const i = W.animated.indexOf(fn); if (i >= 0) W.animated.splice(i, 1); }
             if (banks) { W.mistSheets.splice(W.mistSheets.indexOf(banks), 1); banks.dispose(); }
-            for (const o of hidden) o.visible = true;
+            hideOld(false);
             for (const d of new Set(disposables)) d?.dispose?.();
         },
     };

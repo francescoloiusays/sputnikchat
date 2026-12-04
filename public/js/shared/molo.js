@@ -21,3 +21,13 @@ export function moloUrl(tier) {
     if (tier === 'telefono' || !tier) return null;
     return `/models/molo/${tier === 'leggera' ? 'leggera' : 'splendida'}/molo.glb`;
 }
+
+// tutte le texture di un materiale (per liberarle quando il Molo HD se ne va)
+const TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'displacementMap', 'lightMap',
+    'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'sheenColorMap', 'sheenRoughnessMap', 'specularIntensityMap', 'specularColorMap',
+    'transmissionMap', 'thicknessMap', 'iridescenceMap', 'iridescenceThicknessMap', 'anisotropyMap'];
+export function texturesOf(m) {
+    const s = new Set();
+    for (const k of TEX_SLOTS) if (m?.[k]?.isTexture) s.add(m[k]);
+    return [...s];
+}
