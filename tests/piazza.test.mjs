@@ -47,7 +47,8 @@ test('cambio solo da fuori', () => {
     assert.equal(canSwapInterior('sartoria', 'forgia'), true);
 });
 test('interno da fuori', () => {
-    assert.equal(interiorShown(null, 'forgia', 20), false);
+    assert.equal(interiorShown(null, 'forgia', 20), true);    // dalla porta aperta si vede dentro anche da lontano: il vecchio è già spento
+    assert.equal(interiorShown(null, 'forgia', 60), false);   // oltre 55 m la regione si scarica
     assert.equal(interiorShown(null, 'forgia', 5), true);
     assert.equal(interiorShown('forgia', 'forgia', 99), true);
     assert.equal(interiorShown('sartoria', 'forgia', 5), false);

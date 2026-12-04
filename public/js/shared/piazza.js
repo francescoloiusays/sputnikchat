@@ -52,8 +52,9 @@ export function interiorSwapper(shopId, old, hide) {
         restore() { if (done) { done = false; hide(old, false); } },
     };
 }
-// gli interni nuovi si disegnano da dentro e vicino alla porta (da cui si vede dentro)
-export const interiorShown = (insideId, shopId, distDoor) => insideId === shopId || (insideId == null && distDoor < 9);
+// gli interni nuovi si disegnano da dentro e da fuori finché la regione c'è (near 25 + 30): dalla porta aperta si vede dentro
+export const SHOP_NEAR = 25;
+export const interiorShown = (insideId, shopId, distDoor) => insideId === shopId || (insideId == null && distDoor < SHOP_NEAR + 30);
 
 // quanto si accende la stanza dietro il vetro: col buio, e nella forgia tremola col fuoco
 export function windowGlow(torchK, shop, t) {

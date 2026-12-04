@@ -39,11 +39,16 @@ export async function buildBottega(app, tier, id) {
     const old = W.shopOld?.[id] || [];
     const swap = interiorSwapper(id, old, (o, on) => (app.stream ? app.stream.suppress(o, on) : suppress(o, on)));
     const door = DOORS[id];
+    // da fuori la stanza si vede solo dalla porta: niente ombre proiettate, che costano più della stanza
+    const casters = [];
+    group.traverse(c => { if (c.isMesh && c.castShadow) casters.push(c); });
+    let shadows = true;
     const tick = () => {
         const inside = app.interior?.id ?? null;
         const p = app.player?.pos;
         const d = p ? Math.hypot(p.x - door.x, p.z - door.z) : Infinity;
         group.visible = swap.step(inside) && interiorShown(inside, id, d);
+        if (shadows !== (inside === id)) { shadows = inside === id; for (const c of casters) c.castShadow = shadows; }
     };
     tick();
     W.animated.push(tick);
