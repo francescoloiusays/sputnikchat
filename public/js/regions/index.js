@@ -9,6 +9,9 @@ import { RIVA } from '../shared/riva.js';
 import { BOSCO } from '../shared/bosco.js';
 import { QUALITY } from '../shared/quality.js';
 import { MOLO_DECK } from '../shared/molo.js';
+import { DOORS } from '../shared/piazza.js';
+
+const SHOP_HD = { forgia: 'Forgia HD', sartoria: 'Sartoria HD' };
 
 export function registerRegions(stream, app) {
     // il Molo in alta definizione (modelli Blender): Telefono non lo scarica mai, resta il pontile di sempre
@@ -23,6 +26,13 @@ export function registerRegions(stream, app) {
             const { buildPiazza } = await import('./piazza.js');
             return buildPiazza(app, tier);
         });
+        // gli interni delle botteghe in alta definizione: arrivano a 25 m dalla porta, si cambiano quando sei fuori
+        for (const [id, D] of Object.entries(DOORS)) {
+            stream.region(SHOP_HD[id], { x: D.x, z: D.z }, 0, async () => {
+                const { buildBottega } = await import('./bottega.js');
+                return buildBottega(app, tier, id);
+            }, { near: 25 });
+        }
     }
     // Il Faro Spento: lo scoglio a nord-est, ci si arriva con la barca del Traghettatore
     const F = WORLD.FARO;

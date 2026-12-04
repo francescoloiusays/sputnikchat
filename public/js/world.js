@@ -1016,7 +1016,9 @@ export class World {
             this.scene.add(grp);
             const [tx, tz] = toWorld(1.55, SD / 2 + 0.15);
             this.addTorch(tx, cfg.h + 2.4, tz, true, 1, { wall: cfg.ry });
-            this.shops.push({ id, title, grp, cfg, cos, sin, w: SW, d: SD, h: SH, board });
+            // quello che resta anche con l'interno HD: muri, tetto, porta, insegna, finestre, lampada (il fuoco si aggiunge dopo)
+            const keep = new Set([...shell, ...wins, board, lamp]);
+            this.shops.push({ id, title, grp, cfg, cos, sin, w: SW, d: SD, h: SH, board, keep });
             return { grp, toWorld, solid };
         };
         // pavimenti: lastre di pietra per la forgia, assi di legno per la sartoria
@@ -1044,6 +1046,7 @@ export class World {
         const chim = new THREE.Mesh(wallBox(1.3, SH - 1.1, 0.9), this.matStone); chim.position.set(-2.2, 1.1 + (SH - 1.1) / 2, -3.0); fg.add(chim);
         const flame = this.fires.make(1.3); flame.position.set(-2.2, 1.12, -2.7); fg.add(flame);
         const hearthLight = new THREE.PointLight('#ff6a20', 18, 7, 1.6); hearthLight.position.set(-2.2, 1.6, -2.1); fg.add(hearthLight);
+        this.shops.find(s => s.id === 'forgia').keep.add(flame).add(hearthLight);   // il fuoco e la sua luce restano anche sul focolare HD
         this.lights.push({ l: hearthLight, base: 18, sp: 4 });
         this.animated.push((dt, t) => { coals.material.color.setHSL(0.04 + Math.sin(t * 3) * 0.01, 1, 0.45 + Math.sin(t * 7) * 0.08); });
         F.solid(-2.2, -2.75, 2.4, 1.3, 1.1);
@@ -1123,6 +1126,9 @@ export class World {
         const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.7), new THREE.MeshStandardMaterial({ color: '#9ab0c8', metalness: 1, roughness: 0.08 }));
         sm.position.set(SW / 2 - ST - 0.02, 1.2, -0.4); sm.rotation.y = -Math.PI / 2; sg.add(sm);
         const smf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.85, 0.95), this.matWood); smf.position.set(SW / 2 - ST - 0.05, 1.2, -0.4); sg.add(smf);
+        // i mobili vecchi di ogni bottega (pavimento, soffitto e travi compresi): l'interno HD li spegne (regions/bottega.js)
+        this.shopOld = {};
+        for (const S of this.shops) this.shopOld[S.id] = S.grp.children.filter(c => !S.keep.has(c));
 
         // Bazar del Ratto e Barca Rovesciata della Retaia (bancarelle.js)
         buildBazar(this);

@@ -350,7 +350,7 @@ class Game {
         this.input = new Input(this);        // tasti rimappabili e controller
         // gli edifici in cui si entra: ogni porta apre un livello a parte (interiors.js)
         this.interiors = new Interiors(this);
-        for (const S of this.world.shops || []) this.interiors.add({ name: S.title === 'Forgia' ? 'La Forgia di Vulcano' : S.title === 'Sartoria' ? 'La Sartoria Spettrale' : S.title, outName: 'Isola Fantasma', x: S.cfg.x, z: S.cfg.z, ry: S.cfg.ry, y: S.cfg.h, w: S.w, d: S.d, h: S.h, groups: [S.grp] });
+        for (const S of this.world.shops || []) this.interiors.add({ name: S.title === 'Forgia' ? 'La Forgia di Vulcano' : S.title === 'Sartoria' ? 'La Sartoria Spettrale' : S.title, outName: 'Isola Fantasma', x: S.cfg.x, z: S.cfg.z, ry: S.cfg.ry, y: S.cfg.h, w: S.w, d: S.d, h: S.h, groups: [S.grp], id: S.id });
         if (this.world.studioInt) this.interiors.add({ ...this.world.studioInt, outName: 'Le Terre Nuove' });
         this.casa = new Casa(this);              // la casa del cantiere, che Rob ti lascia
         this.casaEditor = new CasaEditor(this);

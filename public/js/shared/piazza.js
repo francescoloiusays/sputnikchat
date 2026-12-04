@@ -40,6 +40,18 @@ export function puddleStep(level, rain, cover, dt) {
 
 // l'interno nuovo prende il posto del vecchio solo quando il giocatore non ci sta dentro
 export const canSwapInterior = (insideId, shopId) => insideId !== shopId;
+// il cambio una volta sola: step(dentro) spegne i mobili vecchi (hide(old, true)) appena si può; restore() li rende
+export function interiorSwapper(shopId, old, hide) {
+    let done = false;
+    return {
+        get done() { return done; },
+        step(insideId) {
+            if (!done && canSwapInterior(insideId, shopId)) { done = true; hide(old, true); }
+            return done;
+        },
+        restore() { if (done) { done = false; hide(old, false); } },
+    };
+}
 // gli interni nuovi si disegnano da dentro e vicino alla porta (da cui si vede dentro)
 export const interiorShown = (insideId, shopId, distDoor) => insideId === shopId || (insideId == null && distDoor < 9);
 
