@@ -73,3 +73,17 @@ test('lo streaming usa regionAction e il carico vicino', () => {
     assert.match(src, /region\(name, center, radius, load, opts = \{\}\)/);
     assert.match(src, /regionAction\(R\.state, d, R\.near, this\.dist\.large\)/);
 });
+test('dove c\'è lastricato: piazza, sagrati, vialetti', async () => {
+    const { paveWeight, PAVE_BOUNDS } = await import('../public/js/shared/piazza.js');
+    assert.equal(paveWeight(0, 14), 1, 'centro della piazza');
+    assert.equal(paveWeight(0, 30), 0, 'fuori');
+    assert.equal(paveWeight(-16, 10), 1, 'sagrato della forgia');
+    assert.equal(paveWeight(16, 10), 1, 'sagrato della sartoria');
+    assert.equal(paveWeight(-12.3, 10.6), 1, 'vialetto della forgia');
+    assert.equal(paveWeight(12.3, 10.6), 1, 'vialetto della sartoria');
+    assert.equal(paveWeight(-10, 22), 0, 'prato fra piazza e bottega');
+    assert.equal(paveWeight(-19, 10), 0, 'dentro la bottega no');
+    const w = paveWeight(0, 14 + 11.3);
+    assert.ok(w > 0 && w < 1, `bordo morbido: ${w}`);
+    for (const [x, z] of [[0, 14], [-16, 10], [16, 10]]) assert.ok(x >= PAVE_BOUNDS.x0 && x <= PAVE_BOUNDS.x1 && z >= PAVE_BOUNDS.z0 && z <= PAVE_BOUNDS.z1);
+});

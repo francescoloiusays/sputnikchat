@@ -54,3 +54,32 @@ export function fadeIn(t, dur = 0.5) {
     const x = Math.max(0, Math.min(1, t / dur));
     return x * x * (3 - 2 * x);
 }
+
+// --- IL LASTRICATO: la piazza, un sagrato davanti a ogni porta e un vialetto che li unisce ---
+export const PLAZA = { x: 0, z: 14, r: 11.2, h: 1.5 };
+const FORE = { w: 2, z0: 3.4, z1: 6.5 };          // sagrato in coordinate locali della bottega (la porta è a lz 3,5)
+const PATH_HALF = 1.1;
+const ramp = (e) => { const t = Math.max(0, Math.min(1, (e + 0.4) / 0.6)); return 1 - t * t * (3 - 2 * t); };   // 1 dentro, 0 oltre 20 cm fuori
+const localOf = (S, x, z) => { const dx = x - S.x, dz = z - S.z, c = Math.cos(S.ry), s = Math.sin(S.ry); return [dx * c - dz * s, dx * s + dz * c]; };
+const segDist = (px, pz, ax, az, bx, bz) => {
+    const vx = bx - ax, vz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(px - ax - vx * t, pz - az - vz * t);
+};
+// i vialetti: dal bordo della piazza al centro del sagrato
+export const PATHS = Object.fromEntries(Object.entries(SHOPS).map(([id, S]) => {
+    const f = toWorld(S, 0, FORE.z1);
+    const a = Math.atan2(f.z - PLAZA.z, f.x - PLAZA.x), R = PLAZA.r - 0.8;
+    return [id, { ax: PLAZA.x + Math.cos(a) * R, az: PLAZA.z + Math.sin(a) * R, bx: f.x, bz: f.z }];
+}));
+export const PAVE_BOUNDS = { x0: -19, x1: 19, z0: 1.5, z1: 26.5 };
+// quanto c'è lastricato in (x, z): 1 pieno, 0 niente; il bordo frastagliato lo fa lo shader
+export function paveWeight(x, z) {
+    let e = Math.hypot(x - PLAZA.x, z - PLAZA.z) - PLAZA.r;
+    for (const [id, S] of Object.entries(SHOPS)) {
+        const [lx, lz] = localOf(S, x, z);
+        e = Math.min(e, Math.max(Math.abs(lx) - FORE.w, FORE.z0 - lz, lz - FORE.z1));
+        const P = PATHS[id];
+        e = Math.min(e, segDist(x, z, P.ax, P.az, P.bx, P.bz) - PATH_HALF);
+    }
+    return ramp(e);
+}
