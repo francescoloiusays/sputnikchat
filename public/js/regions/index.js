@@ -18,6 +18,11 @@ export function registerRegions(stream, app) {
             const { buildMolo } = await import('./molo.js');
             return buildMolo(app, tier);
         });
+        // la Piazza in alta definizione: muretti, obelisco, bracieri, gusci delle botteghe, lastricato con le pozzanghere
+        stream.region('Piazza HD', { x: 0, z: 12 }, 30, async () => {
+            const { buildPiazza } = await import('./piazza.js');
+            return buildPiazza(app, tier);
+        });
     }
     // Il Faro Spento: lo scoglio a nord-est, ci si arriva con la barca del Traghettatore
     const F = WORLD.FARO;

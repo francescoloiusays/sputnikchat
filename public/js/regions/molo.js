@@ -7,9 +7,8 @@
 //  A = 1 − 0,75·alghe) stanno sulla seconda UV.
 // =====================================================================
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { moloUrl, MOLO_DECK, texturesOf } from '../shared/molo.js';
+import { moloUrl, MOLO_DECK } from '../shared/molo.js';
+import { gltfLoader, assembleLods, RAIN } from './maschere.js';
 import { suppress } from '../shared/hlod.js';
 import { waveHeight } from '../shared/onde.js';
 import { BARCA } from '../shared/mare.js';
@@ -18,88 +17,18 @@ import { makeMistBanks } from '../nebbia-bassa.js';
 
 export { moloUrl, MOLO_DECK };
 
-const DRACO = 'https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/';
 const LOD_DIST = [0, 28, 70];
-let loader = null;
-const RAIN = { value: 0 };   // quanto piove (world.wet): il legno scurisce e luccica anche fuori dalla linea dell'acqua
-
-function gltfLoader() {
-    if (loader) return loader;
-    const draco = new DRACOLoader().setDecoderPath(DRACO);
-    loader = new GLTFLoader().setDRACOLoader(draco);
-    return loader;
-}
-
-// legno bagnato più scuro e lucido, alghe verdi sotto la linea dell'acqua, spigoli consumati
-function useMasks(mat, masks) {
-    const m = mat.clone();
-    m.aoMap = masks; m.aoMapIntensity = 1;
-    m.onBeforeCompile = (s) => {
-        s.uniforms.uRain = RAIN;
-        s.fragmentShader = 'uniform float uRain;\n' + s.fragmentShader
-            .replace('#include <map_fragment>', `#include <map_fragment>
-            #ifdef USE_AOMAP
-                vec4 mk = texture2D(aoMap, vAoMapUv);
-                float mkAlgae = clamp((1. - mk.a) / .75, 0., 1.);
-                float mkWet = max(mk.b, uRain * .85 * (.45 + .55 * mk.r));   // sotto le assi e fra le pietre piove meno
-                diffuseColor.rgb *= 1. + .22 * (mk.g - .3);                          // gli spigoli più chiari, consumati
-                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .72, .42), mkAlgae * .8);   // le alghe: verde sporco sul legno, non macchie nere
-                diffuseColor.rgb *= 1. - .55 * mkWet;                                  // il bagnato scurisce
-            #endif`)
-            .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-            #ifdef USE_AOMAP
-                roughnessFactor = mix(roughnessFactor, .38, mkWet * .7 * (1. - mkAlgae * .5));
-            #endif`);
-    };
-    m.customProgramCacheKey = () => 'moloMasks';
-    return m;
-}
 
 export async function buildMolo(app, tier) {
     const url = moloUrl(tier);
     if (!url) return { group: null, dispose() {} };
-    const W = app.world, base = url.slice(0, url.lastIndexOf('/') + 1);
+    const W = app.world;
     const gltf = await gltfLoader().loadAsync(url);
-    const texLoader = new THREE.TextureLoader();
-    const maskTex = {};
-    const maskFor = (name) => maskTex[name] || (maskTex[name] = texLoader.loadAsync(base + name + '.webp').then(t => {
-        t.channel = 1; t.flipY = false; t.colorSpace = THREE.NoColorSpace;
-        t.anisotropy = app.renderer.capabilities.getMaxAnisotropy();
-        return t;
-    }));
-
-    // i nodi <nome>_LOD0/1/2 diventano un THREE.LOD per nome
-    const byName = {};
-    gltf.scene.traverse(o => {
-        const m = o.name.match(/^(.*)_LOD(\d)$/);
-        if (m && (o.isMesh || o.children.length)) (byName[m[1]] ||= [])[+m[2]] = o;
-    });
+    const { parts, disposables } = await assembleLods(app, gltf, url, LOD_DIST);
     const group = new THREE.Group();
     group.name = 'Molo HD';
     group.userData.reflect = true;     // nell'acqua vera
-    const disposables = [];
-    const parts = {};
-    for (const [name, levels] of Object.entries(byName)) {
-        const lod = new THREE.LOD();
-        lod.name = name;
-        for (let i = 0; i < levels.length; i++) {
-            const o = levels[i];
-            if (!o) continue;
-            o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.updateMatrix();
-            const masks = o.userData.masks ? await maskFor(o.userData.masks) : null;
-            o.traverse(c => {
-                if (!c.isMesh) return;
-                c.castShadow = c.receiveShadow = i < 2;
-                for (const mm of [].concat(c.material)) disposables.push(mm, ...texturesOf(mm));   // gli originali e le loro texture
-                if (masks) c.material = Array.isArray(c.material) ? c.material.map(mm => useMasks(mm, masks)) : useMasks(c.material, masks);
-                disposables.push(c.geometry, ...[].concat(c.material));
-            });
-            lod.addLevel(o, LOD_DIST[i] ?? 120);
-        }
-        group.add(lod);
-        parts[name] = lod;
-    }
-    for (const t of await Promise.all(Object.values(maskTex))) disposables.push(t);
+    for (const lod of Object.values(parts)) group.add(lod);
 
     // la riva: le y del modello sono sopra il suolo, qui si posano sul terreno
     if (parts.riva) parts.riva.traverse(c => {

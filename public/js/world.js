@@ -572,6 +572,7 @@ export class World {
         this.scene.add(bowl);
         this.addTorch(x, y + h + 0.42, z, light, 1.1);
         this.addCirc(x, z, 0.2, y, y + h);
+        return [post, bowl];
     }
 
     // --- TERRENO ---
@@ -748,7 +749,8 @@ export class World {
         this.interactables.push({ id: 'classifica', x: P.x, z: P.z + 2.6, r: 3.2, label: 'Leggi la Classifica Globale' });
         this.interactables.push({ id: 'classifica', x: P.x, z: P.z - 2.6, r: 3.2, label: 'Leggi la Classifica Globale' });
         // bracieri
-        for (const [dx, dz] of [[6, 6], [-6, 6], [6, -6], [-6, -6]]) this.addTorchPost(P.x + dx, P.z + dz, dx === dz, 2.0);
+        const posts = [];
+        for (const [dx, dz] of [[6, 6], [-6, 6], [6, -6], [-6, -6]]) posts.push(...this.addTorchPost(P.x + dx, P.z + dz, dx === dz, 2.0));
         // specchio incantato (modifica aspetto)
         const Mi = WORLD.MIRROR, my = this.terrainAt(Mi.x, Mi.z);
         const mirror = new THREE.Group(); mirror.position.set(Mi.x, my, Mi.z); mirror.rotation.y = -2.2;
@@ -769,6 +771,8 @@ export class World {
         });
         this.scene.add(mirror);
         this.addCirc(Mi.x, Mi.z, 0.5, my, my + 2.6);
+        // i pezzi di sempre che la Piazza HD sostituisce (regions/piazza.js); tabelloni, gemma, fuochi e vetro restano
+        this.piazzaOld = { lastricato: [plaza], muretti: [walls], obelisco: [shaft, base], bracieri: posts, cornice: [frame, leg], gusci: {}, finestre: {} };
         this.interactables.push({ id: 'specchio', x: Mi.x - 1.2, z: Mi.z - 1.2, r: 2.8, label: "Specchiati: modifica l'aspetto" });
     }
 
@@ -972,10 +976,11 @@ export class World {
             const cos = Math.cos(cfg.ry), sin = Math.sin(cfg.ry);
             const toWorld = (lx, lz) => [cfg.x + lx * cos + lz * sin, cfg.z - lx * sin + lz * cos];
             const solid = (lx, lz, w, d, h) => { const [wx, wz] = toWorld(lx, lz); this.addBox(wx, wz, w, d, cfg.h - 1, cfg.h + h, cfg.ry); };
+            const shell = (this.piazzaOld.gusci[id] = []), wins = (this.piazzaOld.finestre[id] = []);
             const wall = (lx, lz, w, d, h = SH, y0 = 0) => {
                 const m = new THREE.Mesh(wallBox(w, h, d), this.matWall);
                 m.position.set(lx, y0 + h / 2, lz); m.castShadow = m.receiveShadow = true;
-                grp.add(m); this.cameraBlockers.push(m);
+                grp.add(m); this.cameraBlockers.push(m); shell.push(m);
                 if (y0 < 0.1) solid(lx, lz, w, d, h);
             };
             wall(0, -SD / 2 + ST / 2, SW, ST);
@@ -992,17 +997,17 @@ export class World {
             ceil.rotation.x = Math.PI / 2; ceil.position.y = SH; grp.add(ceil); this.cameraBlockers.push(ceil);
             for (const bz of [-2, 0, 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(SW - 0.4, 0.2, 0.22), this.matWood); b.position.set(0, SH - 0.11, bz); grp.add(b); }
             const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.8, 4), this.matRoof);
-            roof.rotation.y = Math.PI / 4; roof.scale.set(1.26, 1, 1.12); roof.position.y = SH + 1.35; roof.castShadow = true; grp.add(roof);
+            roof.rotation.y = Math.PI / 4; roof.scale.set(1.26, 1, 1.12); roof.position.y = SH + 1.35; roof.castShadow = true; grp.add(roof); shell.push(roof);
             // la porta: stipiti, architrave di legno, insegna
-            for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, DOORH, 0.36), this.matWood); p.position.set(s * (DOOR / 2 + 0.06), DOORH / 2, SD / 2 - ST / 2); grp.add(p); }
-            const lint = new THREE.Mesh(new THREE.BoxGeometry(DOOR + 0.5, 0.2, 0.4), this.matWood); lint.position.set(0, DOORH + 0.08, SD / 2 - ST / 2); grp.add(lint);
+            for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, DOORH, 0.36), this.matWood); p.position.set(s * (DOOR / 2 + 0.06), DOORH / 2, SD / 2 - ST / 2); grp.add(p); shell.push(p); }
+            const lint = new THREE.Mesh(new THREE.BoxGeometry(DOOR + 0.5, 0.2, 0.4), this.matWood); lint.position.set(0, DOORH + 0.08, SD / 2 - ST / 2); grp.add(lint); shell.push(lint);
             const board = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.875), new THREE.MeshStandardMaterial({ map: sign(title, color), emissive: '#fff', emissiveIntensity: 0.35, roughness: 0.8 }));
             board.material.emissiveMap = board.material.map;
             board.position.set(0, 3.2, SD / 2 + 0.03); grp.add(board);
             // finestre accese, viste da fuori e da dentro
             for (const s of [-1, 1]) for (const [z, ry] of [[SD / 2 + 0.01, 0], [SD / 2 - ST - 0.01, Math.PI]]) {
                 const win = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#ffb35a' }));
-                win.position.set(s * 2.6, 1.9, z); win.rotation.y = ry; grp.add(win);
+                win.position.set(s * 2.6, 1.9, z); win.rotation.y = ry; grp.add(win); wins.push(win);
             }
             // luce calda dentro la bottega
             const lamp = new THREE.PointLight('#ffb070', this.alta ? 14 : 10, 9, 1.4);
@@ -1011,7 +1016,7 @@ export class World {
             this.scene.add(grp);
             const [tx, tz] = toWorld(1.55, SD / 2 + 0.15);
             this.addTorch(tx, cfg.h + 2.4, tz, true, 1, { wall: cfg.ry });
-            this.shops.push({ id, title, grp, cfg, cos, sin, w: SW, d: SD, h: SH });
+            this.shops.push({ id, title, grp, cfg, cos, sin, w: SW, d: SD, h: SH, board });
             return { grp, toWorld, solid };
         };
         // pavimenti: lastre di pietra per la forgia, assi di legno per la sartoria
