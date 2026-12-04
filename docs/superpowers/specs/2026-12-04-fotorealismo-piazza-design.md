@@ -14,6 +14,9 @@ Valgono tutte le scelte del progetto del Molo: colori naturali con la vena viola
 - **Esterni e interni** (risposta "2").
 - Metodo: **B, misto** (vedi Approcci).
 - Il ramo `vita-isola` **non si pubblica** finché non lo dice lui.
+- **Arrivo in due pezzi** (risposta 1a): si entra nel gioco a `WORLD.SPAWN` (0, 32), quindi quasi tutti scaricano la zona appena entrano. Prima arriva l'**esterno** (piazza, facciate, sagrati; circa 5–6 MB a Splendida) e prende il posto del vecchio con una **dissolvenza di mezzo secondo**, non uno scatto. Gli **interni** arrivano a parte, uno per bottega, quando ci si avvicina alla porta, così entrando sono già pronti.
+- **Finestre opache** (risposta 2a): vetri piombati che si accendono di sera ma non lasciano vedere dentro. Finché il giocatore è fuori, gli interni nuovi non si disegnano.
+- **Sagrati** (risposta 3a): davanti a ogni porta un tratto di lastricato o terra battuta, collegato alla piazza da un vialetto, con le pozzanghere anche lì. Il resto del terreno resta com'è, con un bordo pulito.
 
 ## Com'è oggi (da `world.js`)
 
@@ -29,8 +32,8 @@ Valgono tutte le scelte del progetto del Molo: colori naturali con la vena viola
 ## Obiettivi
 
 1. **Piazza al massimo**: lastricato in pietra vera con fughe, consumo al centro e sui passaggi, muschio ai bordi e fra le pietre; muretti in pietra a secco con cimase; obelisco scolpito (base a gradini, spigoli consumati, iscrizioni, tabelloni montati in cornici di legno e ferro); bracieri in ferro battuto; cornice dello specchio in ottone lavorato.
-2. **Pozzanghere vive** (nel gioco, non nel modello): quando piove si riempiono a poco a poco nei punti bassi del lastricato, si allargano, ricevono i cerchi della pioggia; quando smette si asciugano piano. Riflettono il cielo, i bracieri, le finestre accese delle botteghe e la gemma dell'obelisco.
-3. **Le due botteghe fuori**: muri di pietra e intonaco con spigoli in pietra squadrata, intonaco caduto a chiazze, zoccolo umido; tetto vero (tegole o lastre con colmo, gronda, sporto), comignolo della Forgia annerito che fuma; porta e infissi in legno, finestre con vetri piombati che si accendono di sera; insegne vere (legno intagliato o ferro appeso) che restano leggibili.
+2. **Pozzanghere vive** (nel gioco, non nel modello): quando piove si riempiono a poco a poco nei punti bassi del lastricato della piazza, dei sagrati e dei vialetti, si allargano, ricevono i cerchi della pioggia; quando smette si asciugano piano. Riflettono il cielo, i bracieri, le finestre accese delle botteghe e la gemma dell'obelisco.
+3. **Le due botteghe fuori**: muri di pietra e intonaco con spigoli in pietra squadrata, intonaco caduto a chiazze, zoccolo umido; tetto vero (tegole o lastre con colmo, gronda, sporto), comignolo della Forgia annerito che fuma; porta e infissi in legno, finestre con vetri piombati opachi che si accendono di sera; sagrato davanti alla porta e vialetto fino alla piazza; insegne vere (legno intagliato o ferro appeso) che restano leggibili.
 4. **Le due botteghe dentro**:
    - **Forgia**: focolare in mattoni anneriti con cappa, braci che pulsano, incudine in ferro con spigoli lucidati dall'uso, mantice in cuoio e legno, tinozza di doghe con acqua, rastrelliera, banco con attrezzi, pareti affumicate verso il fuoco, travi del soffitto, pavimento in lastre con fuliggine.
    - **Sartoria**: assito, bancone, scaffale con i rotoli, manichini, stender con gli abiti, specchio da sarta, travi; luce calda delle lampade.
@@ -57,7 +60,7 @@ Valgono tutte le scelte del progetto del Molo: colori naturali con la vena viola
 ## Vincoli
 
 - Tutti i vincoli del Molo: Three.js r160 via unpkg, WebGL, luce diretta dinamica (si precalcolano solo occlusione, curvatura, sporco, bagnato nelle cavità), Blender 5.3 solo da script, texture CC0 con licenza annotata in `public/tex/LICENZA.txt`.
-- **Download** (stima di Francesco accettata con l'approccio B): circa 10–12 MB a Splendida, meno a Leggera, 0 a Telefono. Ultra usa i file di Splendida, come il Molo.
+- **Download** (stima accettata da Francesco con l'approccio B): circa 10–12 MB in tutto a Splendida, di cui circa 5–6 MB per l'esterno all'ingresso nel gioco e il resto diviso fra i due interni; meno a Leggera, 0 a Telefono. Ultra usa i file di Splendida, come il Molo.
 - **Prima di scaricare texture nuove** (lastricato, intonaco, tegole, mattoni anneriti, eventuali stoffe) si chiede a Francesco con nome, indirizzo e dimensione.
 - **Gli interni sono livelli a parte**: `interiors.js` tiene visibile solo ciò che sta nei `groups` della bottega (oggi `S.grp`). Il nuovo interno deve stare in quei gruppi (o la bottega deve dichiarare anche il gruppo nuovo), altrimenti sparisce entrando.
 - **I muri vecchi fanno da sponda alla telecamera** (`cameraBlockers`) e da collider: spegnerli alla vista non deve togliere né l'una né l'altra cosa. Va verificato che il controllo della telecamera non ignori le mesh invisibili, o che i bloccatori vengano dal modello nuovo.
@@ -76,11 +79,15 @@ Considerati con Francesco (scelta: **B**):
 
 ### Come si divide il lavoro in B (proposta di Claude)
 
-- **Regione `Piazza HD`** in `regions/` (accanto a `Molo HD`), registrata in `regions/index.js` per Leggera, Splendida, Ultra; centro circa (0, 12), raggio da tarare perché arrivi prima che il giocatore veda le botteghe. Carica un GLB (Draco + WebP) con i livelli di dettaglio `_LOD0/1/2` e le maschere, come `molo.js`.
-- **Il vecchio si spegne solo quando il nuovo è arrivato**, con `suppress` (`shared/hlod.js`, già fatto per il Molo), e si riaccende allo scarico. Per farlo `world.js` espone i riferimenti ai pezzi vecchi (lastricato, muretti, obelisco senza i tabelloni, bracieri senza fuoco, cornice dello specchio, gusci e arredi delle botteghe).
+- **Tre regioni** in `regions/` (accanto a `Molo HD`), registrate in `regions/index.js` per Leggera, Splendida, Ultra, ognuna con il suo GLB (Draco + WebP), livelli di dettaglio `_LOD0/1/2` e maschere, come `molo.js`:
+  - `Piazza HD`: piazza, muretti, obelisco, bracieri, cornice dello specchio, gusci esterni delle due botteghe, sagrati e vialetti. Centro circa (0, 12), raggio che copre lo spawn.
+  - `Forgia HD` e `Sartoria HD`: l'interno di ciascuna bottega. Raggio piccolo attorno alla porta (si scaricano quando ci si avvicina, prima di entrare).
+- **Il vecchio si spegne solo quando il nuovo è arrivato**, con `suppress` (`shared/hlod.js`, già fatto per il Molo), e si riaccende allo scarico. Per l'esterno il passaggio è una **dissolvenza di circa mezzo secondo** (il nuovo entra, il vecchio esce), non uno scatto. Per gli interni basta il passaggio secco, perché arrivano prima che il giocatore entri. Per farlo `world.js` espone i riferimenti ai pezzi vecchi (lastricato, muretti, obelisco senza i tabelloni, bracieri senza fuoco, cornice dello specchio, gusci e arredi delle botteghe).
+- **Interni nascosti da fuori**: le finestre sono opache, quindi gli interni nuovi si disegnano solo quando il giocatore è dentro la bottega (o nel momento del passaggio dalla porta).
+- **Se un interno non è ancora arrivato** quando si entra, resta quello vecchio: niente attese.
 - **Ciò che resta del gioco anche col modello nuovo**: tabelloni e insegne su canvas (rimontati nelle cornici nuove), gemma dell'obelisco che gira, fuochi (`fires.make`), luci, vetro dello specchio, collider, punti di interazione.
 - **Gli interni nuovi** si appendono al gruppo della bottega (`S.grp`), così `interiors.js` li tiene accesi senza modifiche; in alternativa la regione aggiunge il suo gruppo ai `groups` della bottega e lo toglie allo scarico.
-- **Il lastricato** è una mesh del gioco (disco della piazza, raccordato al terreno) con texture fotografata di pietra e un materiale che legge una **mappa delle pozzanghere** (dove l'acqua si raccoglie: precalcolata da Blender sulla forma del lastricato o generata nel gioco) e un **livello dell'acqua** che sale con `world.wet` e scende lento quando smette.
+- **Il lastricato** è una mesh del gioco (disco della piazza più sagrati e vialetti, raccordati al terreno) con texture fotografata di pietra e un materiale che legge una **mappa delle pozzanghere** (dove l'acqua si raccoglie: precalcolata da Blender sulla forma del lastricato o generata nel gioco) e un **livello dell'acqua** che sale con `world.wet` e scende lento quando smette.
 - **Le stoffe**: forme (con le pieghe) dal GLB, materiale applicato nel gioco per nome, seguendo la skill 3d-cloth-material.
 
 ### Skill da usare
