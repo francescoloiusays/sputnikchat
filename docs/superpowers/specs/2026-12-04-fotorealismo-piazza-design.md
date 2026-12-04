@@ -15,7 +15,7 @@ Valgono tutte le scelte del progetto del Molo: colori naturali con la vena viola
 - Metodo: **B, misto** (vedi Approcci).
 - Il ramo `vita-isola` **non si pubblica** finché non lo dice lui.
 - **Arrivo in due pezzi** (risposta 1a): si entra nel gioco a `WORLD.SPAWN` (0, 32), quindi quasi tutti scaricano la zona appena entrano. Prima arriva l'**esterno** (piazza, facciate, sagrati; circa 5–6 MB a Splendida) e prende il posto del vecchio con una **dissolvenza di mezzo secondo**, non uno scatto. Gli **interni** arrivano a parte, uno per bottega, quando ci si avvicina alla porta, così entrando sono già pronti.
-- **Finestre opache** (risposta 2a): vetri piombati che si accendono di sera ma non lasciano vedere dentro. Finché il giocatore è fuori, gli interni nuovi non si disegnano.
+- **Finestre con interno finto** (risposta 2a, poi cambiata da Francesco): gli interni veri non si disegnano finché il giocatore è fuori, ma i vetri piombati mostrano la stanza con l'**interior mapping** (parallasse d'interno). Un solo rettangolo per finestra: per ogni pixel lo shader trova dove lo sguardo colpirebbe pavimento, soffitto e pareti di una scatola grande quanto la bottega e ci mette l'immagine della stanza, così la prospettiva cambia muovendosi. L'immagine è una ripresa del **vero interno nuovo**, fatta in Blender, perché fuori e dentro combacino. Costo indicativo: 200–400 KB per bottega.
 - **Sagrati** (risposta 3a): davanti a ogni porta un tratto di lastricato o terra battuta, collegato alla piazza da un vialetto, con le pozzanghere anche lì. Il resto del terreno resta com'è, con un bordo pulito.
 
 ## Com'è oggi (da `world.js`)
@@ -33,7 +33,7 @@ Valgono tutte le scelte del progetto del Molo: colori naturali con la vena viola
 
 1. **Piazza al massimo**: lastricato in pietra vera con fughe, consumo al centro e sui passaggi, muschio ai bordi e fra le pietre; muretti in pietra a secco con cimase; obelisco scolpito (base a gradini, spigoli consumati, iscrizioni, tabelloni montati in cornici di legno e ferro); bracieri in ferro battuto; cornice dello specchio in ottone lavorato.
 2. **Pozzanghere vive** (nel gioco, non nel modello): quando piove si riempiono a poco a poco nei punti bassi del lastricato della piazza, dei sagrati e dei vialetti, si allargano, ricevono i cerchi della pioggia; quando smette si asciugano piano. Riflettono il cielo, i bracieri, le finestre accese delle botteghe e la gemma dell'obelisco.
-3. **Le due botteghe fuori**: muri di pietra e intonaco con spigoli in pietra squadrata, intonaco caduto a chiazze, zoccolo umido; tetto vero (tegole o lastre con colmo, gronda, sporto), comignolo della Forgia annerito che fuma; porta e infissi in legno, finestre con vetri piombati opachi che si accendono di sera; sagrato davanti alla porta e vialetto fino alla piazza; insegne vere (legno intagliato o ferro appeso) che restano leggibili.
+3. **Le due botteghe fuori**: muri di pietra e intonaco con spigoli in pietra squadrata, intonaco caduto a chiazze, zoccolo umido; tetto vero (tegole o lastre con colmo, gronda, sporto), comignolo della Forgia annerito che fuma; porta e infissi in legno, finestre con vetri piombati attraverso cui si vede la stanza (interior mapping), più luminose di sera; sagrato davanti alla porta e vialetto fino alla piazza; insegne vere (legno intagliato o ferro appeso) che restano leggibili.
 4. **Le due botteghe dentro**:
    - **Forgia**: focolare in mattoni anneriti con cappa, braci che pulsano, incudine in ferro con spigoli lucidati dall'uso, mantice in cuoio e legno, tinozza di doghe con acqua, rastrelliera, banco con attrezzi, pareti affumicate verso il fuoco, travi del soffitto, pavimento in lastre con fuliggine.
    - **Sartoria**: assito, bancone, scaffale con i rotoli, manichini, stender con gli abiti, specchio da sarta, travi; luce calda delle lampade.
@@ -52,6 +52,7 @@ Valgono tutte le scelte del progetto del Molo: colori naturali con la vena viola
 
 - **Cambiare dove si cammina o si interagisce.** Collider, `cameraBlockers`, punti di interazione (`classifica`, `specchio`, `forgia`, `sartoria`, porte), posizioni dei PNG: identici al centimetro.
 - **Rompere gli interni.** Entrare e uscire deve funzionare come oggi; dentro non deve sparire niente della bottega nuova, fuori non deve comparire niente dell'interno.
+- **Finestre che tradiscono il trucco**: stanza dietro al vetro che non corrisponde a quella in cui si entra, oggetti stirati sugli spigoli della scatola, stanza illuminata a giorno nel buio della notte.
 - **Classifica e insegne illeggibili.** I tabelloni restano disegnati dal gioco e si leggono come oggi.
 - **Doppioni o buchi.** Vecchio e nuovo mai visibili insieme (né da vicino né dai blocchi fusi da lontano); niente fessure fra lastricato nuovo e terreno.
 - **Realismo finto**: tutto bagnato uguale, pozzanghere a specchio perfetto ovunque, stoffe di plastica, bloom sul fuoco che brucia lo schermo.
@@ -83,7 +84,12 @@ Considerati con Francesco (scelta: **B**):
   - `Piazza HD`: piazza, muretti, obelisco, bracieri, cornice dello specchio, gusci esterni delle due botteghe, sagrati e vialetti. Centro circa (0, 12), raggio che copre lo spawn.
   - `Forgia HD` e `Sartoria HD`: l'interno di ciascuna bottega. Raggio piccolo attorno alla porta (si scaricano quando ci si avvicina, prima di entrare).
 - **Il vecchio si spegne solo quando il nuovo è arrivato**, con `suppress` (`shared/hlod.js`, già fatto per il Molo), e si riaccende allo scarico. Per l'esterno il passaggio è una **dissolvenza di circa mezzo secondo** (il nuovo entra, il vecchio esce), non uno scatto. Per gli interni basta il passaggio secco, perché arrivano prima che il giocatore entri. Per farlo `world.js` espone i riferimenti ai pezzi vecchi (lastricato, muretti, obelisco senza i tabelloni, bracieri senza fuoco, cornice dello specchio, gusci e arredi delle botteghe).
-- **Interni nascosti da fuori**: le finestre sono opache, quindi gli interni nuovi si disegnano solo quando il giocatore è dentro la bottega (o nel momento del passaggio dalla porta).
+- **Interni nascosti da fuori**: gli interni nuovi si disegnano solo quando il giocatore è dentro la bottega (o nel momento del passaggio dalla porta). Da fuori, dietro i vetri, c'è l'interior mapping:
+  - **la ripresa**: Blender riprende la stanza nuova dal centro, in una mappa a cubo (o in un atlante a cinque facce: fondo, pareti laterali, pavimento, soffitto), insieme ai livelli di dettaglio, e la esporta in WebP accanto al GLB. Arriva con l'esterno (`Piazza HD`), non con l'interno;
+  - **un secondo strato a metà profondità** (sagome con trasparenza: focolare e incudine, manichini e stender) per togliere l'aria di stanza dipinta sui muri;
+  - **luce viva**: la luminosità segue il buio (`torchK`, come le lampade di oggi). Nella Forgia un tremolio caldo segue il fuoco; nelle ore buie la stanza si vede soprattutto per la luce delle lampade, di giorno il vetro riflette di più il fuori;
+  - **la stessa ripresa vale per tutte e quattro le finestre** di una bottega, ciascuna con il suo punto della scatola.
+- **Porta aperta**: dalla porta si vede dentro; lì serve la stanza vera o lo stesso trucco su un rettangolo nel vano. Deciderlo è lasciato a chi costruisce, purché da fuori non si veda il vecchio interno mescolato al nuovo.
 - **Se un interno non è ancora arrivato** quando si entra, resta quello vecchio: niente attese.
 - **Ciò che resta del gioco anche col modello nuovo**: tabelloni e insegne su canvas (rimontati nelle cornici nuove), gemma dell'obelisco che gira, fuochi (`fires.make`), luci, vetro dello specchio, collider, punti di interazione.
 - **Gli interni nuovi** si appendono al gruppo della bottega (`S.grp`), così `interiors.js` li tiene accesi senza modifiche; in alternativa la regione aggiunge il suo gruppo ai `groups` della bottega e lo toglie allo scarico.
