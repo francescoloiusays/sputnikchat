@@ -69,17 +69,19 @@ const FS = `
         vec3 c = texture2D(spectrum, p / 1.75 + uTime * vec2(-.037, .068) + .12).rgb - .5;
         vec2 fine = texture2D(spectrum, turn * p / vec2(.87, 2.4) - uTime * vec2(.073, .011)).rg - .5;
         float nearWeight = 1. - smoothstep(.035, .19, fp);
-        vec2 slope = swell(p).yz + (.36 + .33 * wind) * (a.xy * .47 + transpose(turn) * b.xy * .30 + c.xy * .22 + transpose(turn) * fine * .16 * nearWeight);
+        vec2 slope = swell(p).yz + (.36 + .33 * wind) * (a.xy * .28 + transpose(turn) * b.xy * .24 + c.xy * .22 + transpose(turn) * fine * .16 * nearWeight);
         if (rain > 0. && fp < .20) slope += rain * .073 * drops(p * 1.42) * (1. - smoothstep(.045, .20, fp));
         // il fondo: dove la riva sale l'acqua si schiarisce, e a filo di riva fa schiuma
         vec2 huv = (p - uBounds.xy) / (uBounds.zw - uBounds.xy);
         float hRaw = texture2D(uHeight, huv).r * 16. - 8.;
         float h = hRaw + (a.z * .14 + b.z * .08);   // il fondo a celle di 1,8 m, rotto dal rumore: niente linee dritte
         if (huv.x < 0. || huv.y < 0. || huv.x > 1. || huv.y > 1.) h = -8.;
-        float shallow = smoothstep(-2.2, 0.05, h);
+        float shallow = smoothstep(-1.1, 0.05, h) * (1. - smoothstep(30., 70., distance(cameraPosition.xz, p)));   // solo a filo di riva: il fondale a -1,6 m è laguna, non sabbia
         slope *= 1. - .55 * shallow;                       // nel bassofondo l'acqua è più ferma
         vec3 N = normalize(vec3(-slope.x, 1., -slope.y)), V = normalize(cameraPosition - world);
-        float facing = clamp(dot(N, V), .01, 1.), fresnel = .021 + .979 * pow(1. - facing, 5.);
+        float facing = clamp(dot(N, V), .01, 1.);
+        // Fresnel su una normale ammorbidita: le pendenze grandi non fanno macchie scure come olio
+        float fresnel = .021 + .979 * pow(1. - clamp(dot(normalize(mix(N, vec3(0., 1., 0.), .55)), V), .01, 1.), 5.);
         vec3 ray = reflect(-V, N), ideal = reflect(-V, vec3(0., 1., 0.));
         vec2 uv = mirrorUV.xy / mirrorUV.w;
         float z = texture2D(depths, uv).r;
@@ -91,13 +93,15 @@ const FS = `
         vec2 edge = min(coord, 1. - coord);
         float valid = smoothstep(0., .024, min(edge.x, edge.y)) * step(.001, proj.w);
         vec2 texel = .65 / vec2(textureSize(tDiffuse, 0));
+        // fuori dall'inquadratura dello specchio: il cielo più vicino che lo specchio ha visto, non un colore fisso
+        vec3 edgeSky = texture2D(tDiffuse, clamp(coord, vec2(.01), vec2(.99))).rgb;
         vec3 reflection = texture2D(tDiffuse, coord).rgb * .56 + .22 * (texture2D(tDiffuse, coord + texel).rgb + texture2D(tDiffuse, coord - texel).rgb);
         vec2 along = normalize(V.xz + vec2(.00001)), across = vec2(-along.y, along.x);
         float rolled = dot(slope, along), broken = smoothstep(-.16, .18, b.z * .79 + c.z * .49);
         float silver = smoothstep(.018, .19, rolled + .22 * c.z) * (.15 + .85 * broken);
-        vec3 water = mix(body * (.89 + .32 * a.z), shallowCol, shallow * .75);
-        vec3 result = mix(water, mix(sky, reflection, valid), (.13 + .84 * fresnel) * (1. - .35 * shallow));
-        result += sky * silver * (.14 + .4 * nearWeight) * exp(-abs(ray.y - .22) * 3.);
+        vec3 water = mix(body * (.89 + .32 * a.z), shallowCol, shallow * .45);
+        vec3 result = mix(water, mix(edgeSky, reflection, valid), (.13 + .84 * fresnel) * (1. - .15 * shallow));
+        result += sky * silver * (.05 + .14 * nearWeight) * exp(-abs(ray.y - .22) * 3.);   // un velo, non chiazze
         vec2 width = vec2(.022 + .009 * rain, .145 + .048 * wind);
         vec2 filterWidth = min(.038 * fwidth(slope) * 8., vec2(.032));
         for (int i = 0; i < ${MAX_LIGHTS}; i++) {
@@ -114,8 +118,9 @@ const FS = `
             result += lampPower[i] * lobe * fl * nl * (.32 + 1.12 * broken) / ((3. + d2) * (.08 + facing * nl));
         }
         // la schiuma a filo di riva: righe che vanno e vengono
-        float foam = smoothstep(-.16, -.03, h) * (1. - smoothstep(-.03, .06, h));
-        foam *= smoothstep(.1, .6, .5 + .5 * sin(uTime * 1.3 + hRaw * 26. + (a.z + b.z) * 4.));
+        // una riga sottile al filo dell'acqua, spezzata: sulle secche piatte una fascia larga diventava chiazze
+        float foam = smoothstep(-.07, -.02, h) * (1. - smoothstep(-.02, .03, h));
+        foam *= smoothstep(.55, .9, .5 + .5 * sin(uTime * 1.3 + hRaw * 40. + c.z * 6.)) * smoothstep(-.1, .25, c.z + b.z);
         result = mix(result, foamCol, clamp(foam, 0., 1.) * .35);
         // al bordo del quadrato che segue la telecamera l'acqua sfuma nel colore lontano (la nebbia fa il resto)
         float fromCentre = length(p - centre.xy) / centre.z;

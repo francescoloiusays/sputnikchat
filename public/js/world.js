@@ -664,7 +664,7 @@ export class World {
         w.rotation.x = -Math.PI / 2;
         // in Splendida e Ultra da vicino c'è l'acqua vera (acqua.js): questa resta per il lontano, un filo più sotto
         this.lagoon = this.Q.water !== 'base' ? makeLagoon(null, this.Q.water, this, [MIN_X, MIN_Z, MAX_X, MAX_Z]) : null;
-        w.position.y = this.lagoon ? -0.04 : 0;
+        w.position.y = this.lagoon ? -0.3 : 0;   // sotto le gole delle onde (fino a -0,11 m): mai a pelo della laguna
         if (this.lagoon) this.scene.add(this.lagoon.mesh);
         w.renderOrder = 1;
         w.userData.aoKeep = true;   // la laguna conta per l'ombra di contatto: pali e rive vi si appoggiano
