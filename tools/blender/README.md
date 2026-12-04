@@ -20,6 +20,7 @@ node tools/blender/check_glb.mjs out/prova/prova_cubo.glb 3
 ## Gli script
 
 - `molo.py`: il Molo (`public/models/molo`).
+- `piazza.py`: la piazza e i gusci delle botteghe (`public/models/piazza/<livello>/piazza.glb`): muretti, obelisco, bracieri in coordinate del mondo; cornice dello specchio e gusci locali; piani `tabellone_<n>` e `<bottega>_finestra_<n>` e ancore `gemma`, `fuoco_<n>`, `<bottega>_insegna` che la regione veste. Variabili: `PIAZZA_SAMPLES`, `PIAZZA_RENDER=<file.png>`, `PIAZZA_CAM=x,y,z,lx,ly,lz`.
 - `botteghe.py`: gli interni della Forgia e della Sartoria (`public/models/piazza/<livello>/forgia.glb`, `sartoria.glb`, con `<bottega>_stanza.webp`). In coordinate della bottega. Variabili: `BOTTEGHE_SOLO=forgia`, `BOTTEGHE_SAMPLES` (maschere), `ATLANTE_SAMPLES`, `BOTTEGHE_RENDER=<cartella>` (un'occhiata dalla porta).
 
 ## Texture
