@@ -21,3 +21,5 @@ export function waveNormal(x, z, t, wind = 0.5) {
     const g = windGain(wind), nx = -dx * g, nz = -dz * g, l = Math.hypot(nx, 1, nz);
     return [nx / l, 1 / l, nz / l];
 }
+// si guada solo con i piedi nell'acqua: chi cammina sulle assi del Molo, sopra la laguna, no
+export const wading = (terrainH, footY, onBridge) => terrainH < -0.05 && !onBridge && footY < 0.1;

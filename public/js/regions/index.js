@@ -7,8 +7,18 @@
 import { WORLD } from '../world.js';
 import { RIVA } from '../shared/riva.js';
 import { BOSCO } from '../shared/bosco.js';
+import { QUALITY } from '../shared/quality.js';
+import { MOLO_DECK } from '../shared/molo.js';
 
 export function registerRegions(stream, app) {
+    // il Molo in alta definizione (modelli Blender): Telefono non lo scarica mai, resta il pontile di sempre
+    if (QUALITY[app.quality]?.moloHD) {
+        const tier = app.quality;
+        stream.region('Molo HD', { x: MOLO_DECK.x - 5, z: (MOLO_DECK.z0 + MOLO_DECK.z1) / 2 }, 20, async () => {
+            const { buildMolo } = await import('./molo.js');
+            return buildMolo(app, tier);
+        });
+    }
     // Il Faro Spento: lo scoglio a nord-est, ci si arriva con la barca del Traghettatore
     const F = WORLD.FARO;
     // raggio largo: il fascio del faro si vede da quasi tutta la laguna

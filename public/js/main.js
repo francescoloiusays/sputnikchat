@@ -15,6 +15,7 @@ import { World, WORLD, makeSky } from './world.js';
 import { nearRiva, RIVA } from './shared/riva.js';
 import { Streamer, characterLod } from './engine/stream.js';
 import { registerRegions } from './regions/index.js';
+import { wading as isWading } from './shared/onde.js';
 import { Character, setCharacterQuality, CHARACTERS } from './character.js';
 import { Studio } from './studio.js';
 import { Creator, randomAppearance } from './creator.js';
@@ -1719,7 +1720,7 @@ class Game {
             }
         }
         const terrainH = W.terrainAt(P.pos.x, P.pos.z);
-        const inWater = terrainH < -0.05 && !W.onBridge(P.pos.x, P.pos.z);
+        const inWater = isWading(terrainH, P.pos.y, W.onBridge(P.pos.x, P.pos.z));
         // a nuoto: il fondo (o quello che c'è sotto) è più in basso di dove galleggiano i piedi
         const SY = WORLD.SWIM_Y;
         const swimming = P.pos.y < WORLD.WATER_Y - 0.25 && W.groundAt(P.pos.x, P.pos.z, P.pos.y) < SY - 0.05;

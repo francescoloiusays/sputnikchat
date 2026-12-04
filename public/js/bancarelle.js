@@ -264,18 +264,19 @@ export function buildBarca(W) {
         hp.setZ(i, hp.getZ(i) * RAD * k);
     }
     hullG.computeVertexNormals();
-    put(hullG, hullM, 0, H0, 0);
+    const shell = W.barcaShell = [];   // lo scafo e i muretti: il Molo HD (regions/molo.js) li sostituisce
+    shell.push(put(hullG, hullM, 0, H0, 0));
     // la chiglia in cima, e le due ruote di prua e di poppa
-    put(new THREE.BoxGeometry(LEN + 0.3, 0.16, 0.16), tar, 0, H0 + RAD + 0.02, 0);
+    shell.push(put(new THREE.BoxGeometry(LEN + 0.3, 0.16, 0.16), tar, 0, H0 + RAD + 0.02, 0));
     for (const s of [-1, 1]) {
-        const st = put(new THREE.BoxGeometry(0.16, 1.5, 0.16), tar, s * (LEN / 2 + 0.05), H0 + 0.85, 0); st.rotation.z = -s * 0.35;
+        const st = put(new THREE.BoxGeometry(0.16, 1.5, 0.16), tar, s * (LEN / 2 + 0.05), H0 + 0.85, 0); st.rotation.z = -s * 0.35; shell.push(st);
     }
     // il muretto di sassi dietro e due pali davanti: lo scafo appoggia lì
     const stoneM = new THREE.MeshStandardMaterial({ color: '#5a5462', roughness: 0.95, flatShading: true });
-    put(new THREE.BoxGeometry(LEN - 0.6, H0 + 0.1, 0.45), stoneM, 0, (H0 + 0.1) / 2, -RAD * 0.78);
+    shell.push(put(new THREE.BoxGeometry(LEN - 0.6, H0 + 0.1, 0.45), stoneM, 0, (H0 + 0.1) / 2, -RAD * 0.78));
     for (const s of [-1, 1]) {
-        put(new THREE.BoxGeometry(0.4, H0 + 0.1, 1.4), stoneM, s * (LEN / 2 - 0.5), (H0 + 0.1) / 2, -RAD * 0.35);
-        put(new THREE.CylinderGeometry(0.1, 0.12, H0 + 0.2, 8), wood, s * (LEN / 2 - 0.6), (H0 + 0.2) / 2, RAD * 0.75);
+        shell.push(put(new THREE.BoxGeometry(0.4, H0 + 0.1, 1.4), stoneM, s * (LEN / 2 - 0.5), (H0 + 0.1) / 2, -RAD * 0.35));
+        shell.push(put(new THREE.CylinderGeometry(0.1, 0.12, H0 + 0.2, 8), wood, s * (LEN / 2 - 0.6), (H0 + 0.2) / 2, RAD * 0.75));
     }
     box(0, -RAD * 0.78, LEN - 0.4, 0.6, -1, H0 + 1);
     for (const s of [-1, 1]) { box(s * (LEN / 2 - 0.5), -RAD * 0.35, 0.6, 1.6, -1, H0 + 1); circ(s * (LEN / 2 - 0.6), RAD * 0.75, 0.14, -1, H0 + 1); }

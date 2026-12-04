@@ -317,7 +317,12 @@ def build_barca(M):
     # le panche
     for u in (0.28, 0.62):
         p, bw, yg = hull_point(u, 1)
-        m.add(box((bw * 1.86, 0.035, 0.24), tile=1.5, col=(R.randrange(7), 7), long_axis=0), 1, M=at(0, yg - 0.17, p.z))
+        yk = hull_point(u, 0)[0].y
+        ys = yg - 0.17
+        # la larghezza dello scafo a quella quota (più in basso si stringe): la panca non deve bucare il fianco
+        phi = math.acos(1 - ((ys - yk) / (yg - yk)) ** (1 / 1.25))
+        half = bw * math.sin(phi) - 0.035
+        m.add(box((half * 2, 0.035, 0.24), tile=1.5, col=(R.randrange(7), 7), long_axis=0), 1, M=at(0, ys, p.z))
     # i remi, appoggiati sulle panche
     for s in (-1, 1):
         t = cyl(0.022, 0.02, 2.2, seg=10, tile=1.0)
@@ -513,11 +518,18 @@ def main():
     M = materials(TIERS[0][1])
     pontile, n = build_pontile(M)
     objs = [pontile, build_pali(M), build_barca(M), build_oggetti(M), build_riva(M), build_barca_rovesciata(M)]
-    wet = {'pontile': 0.25, 'pali': 0.3, 'barca_traghettatore': 0.05, 'oggetti': -1, 'riva': 0.06, 'barca_rovesciata': 0.15}
+    wet = {'pontile': 0.25, 'pali': 0.3, 'barca_traghettatore': -0.12, 'oggetti': -1, 'riva': 0.06, 'barca_rovesciata': 0.15}
+    # le due barche sono in coordinate locali, entrambe all'origine: per la cottura si allontanano,
+    # altrimenti l'occlusione dell'una sporca l'altra (i muretti della Retaia dentro la barca)
+    away = {'barca_traghettatore': (600, 0, 0), 'barca_rovesciata': (-600, 0, 0)}
+    for o in objs:
+        o.location = away.get(o.name, (0, 0, 0))
     for o in objs:
         shade(o)
         C.bake_masks(o, TIERS[0][2], wet_line=TO_BL_z(wet[o.name]), samples=int(os.environ.get('MOLO_SAMPLES', '24')))
         print('MASCHERE', o.name, len(o.data.polygons))
+    for o in objs:
+        o.location = (0, 0, 0)
     lods = []
     for o in objs:
         lods += C.make_lods(o)

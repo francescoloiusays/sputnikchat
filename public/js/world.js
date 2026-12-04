@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { QUALITY, isHigh } from './shared/quality.js';
 import { makeLagoon } from './acqua.js';
+import { MOLO_DECK, moloCut } from './shared/molo.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ELEMENTS, GATHER, FISH_SPOT, STONES, GRAVES, GRAVES_LEVEL, BOUNTY_BOARD, FOUNTAIN, PHONE_SPOT, CANTO_SEEDS, WHITE_ROOM, TOLL } from './shared/catalog.js';
@@ -140,7 +141,7 @@ function computeHeight(x, z) {
     // la secca resta bassa: dune di sabbia appena sopra l'acqua
     const R = WORLD.RELITTO, dR = Math.hypot(x - R.x, z - R.z);
     if (dR < R.r * 1.6) h = lerp(h, Math.min(base, 0.36 + fbm(x * 0.09, z * 0.09) * 0.22), 1 - smooth(R.r * 1.2, R.r * 1.55, dR));
-    return h;
+    return moloCut(x, z, h);   // sotto il pontile la riva scende: l'acqua arriva fra i pali
 }
 
 // --- TEXTURE PROCEDURALI ---
@@ -1345,8 +1346,8 @@ export class World {
     }
 
     buildDock() {
-        const x = 0, z0 = 86, z1 = 100, w = 2.6;
-        const y = 0.65;
+        const { x, z0, z1, w } = MOLO_DECK;
+        const y = MOLO_DECK.y - 0.05;
         const g = [];
         for (let z = z0; z < z1; z += 0.55) g.push(new THREE.BoxGeometry(w, 0.1, 0.48).translate(x, y, z));
         for (const s of [-1, 1]) for (let z = z0; z <= z1; z += 3.5) g.push(new THREE.CylinderGeometry(0.12, 0.14, 3, 12).translate(x + s * (w / 2), y - 1.2, z));
