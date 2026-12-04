@@ -241,3 +241,111 @@ def export_glb(objs, path, tex_res, draco=True, image_format='WEBP', quality=82,
         export_materials='EXPORT', export_animations=False,
     )
     return path
+
+
+# --- L'ATLANTE DELLA STANZA (per le finestre con l'interior mapping) ---
+# Sei riquadri quadrati in un'immagine 3 × 2: colonna i % 3, riga i // 3 contata dall'ALTO
+# dell'immagine. Dentro ogni riquadro l'alto dell'immagine è l'alto della telecamera.
+# Coordinate della bottega (gioco: y in alto, porta e finestre verso +z), scatola W × H × D
+# con il centro del pavimento nell'origine. Ogni faccia è ripresa dal centro della scatola
+# (0, H/2, 0), con l'inquadratura che copre esattamente la faccia:
+#   0 fondo     (z = -D/2)  guarda -z, alto +y   u: x da -W/2 a +W/2    v: y da 0 a H
+#   1 sinistra  (x = -W/2)  guarda -x, alto +y   u: z da +D/2 a -D/2    v: y da 0 a H
+#   2 destra    (x = +W/2)  guarda +x, alto +y   u: z da -D/2 a +D/2    v: y da 0 a H
+#   3 pavimento (y = 0)     guarda -y, alto -z   u: x da -W/2 a +W/2    v: z da +D/2 a -D/2
+#   4 soffitto  (y = H)     guarda +y, alto +z   u: x da -W/2 a +W/2    v: z da -D/2 a +D/2
+#   5 mezzo: i mobili staccati dai muri, ripresi di fronte (ortografica, guarda -z),
+#     u: x da -W/2 a +W/2, v: y da 0 a H, trasparenza in A. Nei riquadri 0-4 non ci sono.
+ATLAS_TILES = ('fondo', 'sinistra', 'destra', 'pavimento', 'soffitto', 'mezzo')
+
+
+def _bl(v):
+    """Un vettore del gioco (x, y, z) negli assi di Blender (x, -z, y)."""
+    from mathutils import Vector
+    return Vector((v[0], -v[2], v[1]))
+
+
+def render_room_atlas(scene, size, path, room=(8.0, 3.8, 7.0), mid=(), samples=64, exposure=0.0):
+    """Riprende la stanza in sei riquadri size × size e salva l'atlante WebP in path.
+    Le luci le mette chi chiama (lampade calde, non il giorno). mid: gli oggetti del riquadro 5.
+    Restituisce l'immagine (RGBA, size·3 × size·2)."""
+    import math
+    import numpy as np
+    from mathutils import Matrix
+    W, H, D = room
+    sc = scene
+    sc.render.engine = 'CYCLES'
+    sc.cycles.device = 'CPU'
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = 'Standard'
+    sc.view_settings.exposure = exposure
+    sc.render.resolution_x = sc.render.resolution_y = size
+    sc.render.resolution_percentage = 100
+    sc.render.image_settings.file_format = 'PNG'
+    sc.render.image_settings.color_mode = 'RGBA'
+    cam = bpy.data.objects.new('_atlante', bpy.data.cameras.new('_atlante'))
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    cam.data.sensor_fit = 'HORIZONTAL'
+    cam.data.clip_start = 0.01
+    c = (0.0, H / 2, 0.0)
+    #        nome        avanti          alto           distanza  larghezza  altezza
+    faces = [('fondo', (0, 0, -1), (0, 1, 0), D / 2, W, H),
+             ('sinistra', (-1, 0, 0), (0, 1, 0), W / 2, D, H),
+             ('destra', (1, 0, 0), (0, 1, 0), W / 2, D, H),
+             ('pavimento', (0, -1, 0), (0, 0, -1), H / 2, W, D),
+             ('soffitto', (0, 1, 0), (0, 0, 1), H / 2, W, D)]
+    mids = set(mid)
+    others = [o for o in sc.objects if o.type == 'MESH' and o not in mids]
+    tmp = os.path.join(CACHE, '_atlante')
+    os.makedirs(tmp, exist_ok=True)
+    big = np.zeros((size * 2, size * 3, 4), dtype=np.float32)
+
+    def shot(i, pos, fwd, up, w, h):
+        f, u, p0 = _bl(fwd).normalized(), _bl(up).normalized(), _bl(pos)
+        r = f.cross(u)
+        cam.matrix_world = Matrix((
+            (r.x, u.x, -f.x, p0.x), (r.y, u.y, -f.y, p0.y), (r.z, u.z, -f.z, p0.z), (0, 0, 0, 1)))
+        sc.render.pixel_aspect_x, sc.render.pixel_aspect_y = (w / h, 1.0) if w >= h else (1.0, h / w)
+        p = os.path.join(tmp, f'{i}.png')
+        sc.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(p, check_existing=False)
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)   # dal basso
+        bpy.data.images.remove(img)
+        row, col = i // 3, i % 3
+        y0 = size * (1 - row)                     # le righe di Blender partono dal basso
+        big[y0:y0 + size, col * size:(col + 1) * size] = px
+
+    # le cinque facce: i mobili del riquadro 5 non si vedono (ma fanno ombra)
+    sc.render.film_transparent = False
+    for o in mids:
+        o.visible_camera = False
+    cam.data.type = 'PERSP'
+    for i, (name, fwd, up, dist, w, h) in enumerate(faces):
+        cam.data.angle = 2 * math.atan(w / 2 / dist)
+        shot(i, c, fwd, up, w, h)
+    for o in mids:
+        o.visible_camera = True
+    # il riquadro di mezzo: solo i mobili staccati, su fondo trasparente
+    sc.render.film_transparent = True
+    for o in others:
+        o.visible_camera = False
+    cam.data.type = 'ORTHO'
+    cam.data.ortho_scale = W
+    shot(5, (0.0, H / 2, D / 2 + 1.0), (0, 0, -1), (0, 1, 0), W, H)
+    for o in others:
+        o.visible_camera = True
+    big[size:, :, 3] = 1.0              # riga in alto (fondo, sinistra, destra): opaca
+    big[:size, :2 * size, 3] = 1.0      # pavimento e soffitto: opachi; il riquadro 5 tiene la sua trasparenza
+    out = bpy.data.images.new(os.path.splitext(os.path.basename(path))[0], size * 3, size * 2, alpha=True)
+    out.pixels[:] = big.ravel()
+    out.filepath_raw = path
+    out.file_format = 'WEBP'
+    sc.render.image_settings.quality = 82
+    out.save()
+    bpy.data.objects.remove(cam)
+    sc.render.pixel_aspect_x = sc.render.pixel_aspect_y = 1.0
+    print('ATLANTE', path, out.size[:])
+    return out

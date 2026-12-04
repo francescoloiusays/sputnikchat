@@ -15,6 +15,12 @@ node tools/blender/check_glb.mjs out/prova/prova_cubo.glb 3
 - `bake_masks(obj, res, wet_line)`: una texture RGBA sulla seconda UV (`masks`): R occlusione, G spigoli, B bagnato (sotto `wet_line`), A = 1 − 0,75 · alghe (mai trasparente: il WebP perderebbe i colori). Viene salvata accanto al GLB come `<oggetto>_masks.webp`; il nome è negli `extras` del nodo.
 - `make_lods(obj, ratios=(1, 0.45, 0.15))`: `<nome>_LOD0`, `_LOD1`, `_LOD2`.
 - `export_glb(objs, path, tex_res)`: GLB con Draco e texture WebP.
+- `render_room_atlas(scene, size, path, room, mid)`: l'atlante della stanza per le finestre con l'interior mapping. Sei riquadri size × size in un'immagine 3 × 2 (fondo, sinistra, destra / pavimento, soffitto, mezzo), ripresi dal centro della scatola con le lampade della stanza; il sesto riquadro ha solo i mobili staccati dai muri, su fondo trasparente. L'ordine e il verso di ogni riquadro sono scritti sopra la funzione (`ATLAS_TILES`).
+
+## Gli script
+
+- `molo.py`: il Molo (`public/models/molo`).
+- `botteghe.py`: gli interni della Forgia e della Sartoria (`public/models/piazza/<livello>/forgia.glb`, `sartoria.glb`, con `<bottega>_stanza.webp`). In coordinate della bottega. Variabili: `BOTTEGHE_SOLO=forgia`, `BOTTEGHE_SAMPLES` (maschere), `ATLANTE_SAMPLES`, `BOTTEGHE_RENDER=<cartella>` (un'occhiata dalla porta).
 
 ## Texture
 
