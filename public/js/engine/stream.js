@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { isHigh } from '../shared/quality.js';
 import { farToggle, suppress as suppressVis } from '../shared/hlod.js';
+import { regionAction } from '../shared/piazza.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const CELL = 32;
@@ -329,8 +330,9 @@ export class Streamer {
 
     // Regione: una zona intera caricata come modulo solo quando ti avvicini.
     // load() → Promise<{ group, dispose? }>; la zona si libera oltre radius + 60 m.
-    region(name, center, radius, load) {
-        this.regions.push({ name, center: new THREE.Vector3(center.x, 0, center.z), radius, load, state: 'off', obj: null });
+    // opts.near: una zona piccola che arriva solo a meno di near metri (gli interni delle botteghe) e se ne va oltre near + 30
+    region(name, center, radius, load, opts = {}) {
+        this.regions.push({ name, center: new THREE.Vector3(center.x, 0, center.z), radius, load, near: opts.near, state: 'off', obj: null });
     }
     loadRegion(R) {
         if (R.promise) return R.promise;
@@ -365,8 +367,9 @@ export class Streamer {
     updateRegions(focus) {
         for (const R of this.regions) {
             const d = Math.hypot(focus.x - R.center.x, focus.z - R.center.z) - R.radius;
-            if (R.state === 'off' && d < this.dist.large) this.loadRegion(R);
-            else if (R.state === 'on' && d > this.dist.large + 60) this.unloadRegion(R);
+            const a = regionAction(R.state, d, R.near, this.dist.large);
+            if (a === 'load') this.loadRegion(R);
+            else if (a === 'unload') this.unloadRegion(R);
         }
     }
 
