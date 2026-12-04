@@ -132,7 +132,8 @@ def _smooth(nt, sock, a, b):
 
 
 def bake_masks(obj, res, wet_line=0.35, samples=24):
-    """Una texture RGBA sulle UV 'masks': R occlusione, G spigoli, B bagnato, A alghe.
+    """Una texture RGBA sulle UV 'masks': R occlusione, G spigoli, B bagnato, A = 1 - 0,75 · alghe.
+    (A non scende mai a zero: il WebP butta il colore sotto i pixel del tutto trasparenti.)
     wet_line: quota (m, Z del mondo) fin dove arriva l'acqua; sotto è bagnato, appena sotto le alghe.
     Restituisce l'immagine (anche in obj['masks'], che l'esportazione salva accanto al GLB)."""
     sc = bpy.context.scene
@@ -172,10 +173,11 @@ def bake_masks(obj, res, wet_line=0.35, samples=24):
     _emission_bake(obj, img, rgb)
     _emission_bake(obj, alg, algae)
     px = list(img.pixels); pa = alg.pixels[:]
-    px[3::4] = pa[0::4]
+    px[3::4] = [1.0 - 0.75 * a for a in pa[0::4]]
     img.pixels[:] = px
     img.update()
     bpy.data.images.remove(alg)
+    print('MASCHERA', obj.name, [round(sum(px[c::4]) / (res * res), 3) for c in range(4)], 'uv', len(obj.data.uv_layers), [l.name for l in obj.data.uv_layers])
     obj.data.uv_layers.active = obj.data.uv_layers[0]   # la UV delle texture resta quella attiva
     obj['masks'] = img.name
     return img
@@ -204,7 +206,7 @@ def make_lods(obj, ratios=(1, 0.45, 0.15)):
 
 
 # --- ESPORTAZIONE ----------------------------------------------------
-def export_glb(objs, path, tex_res, draco=True, image_format='WEBP', quality=82):
+def export_glb(objs, path, tex_res, draco=True, image_format='WEBP', quality=82, mask_res=None):
     """GLB con solo gli oggetti dati. Texture ridotte a tex_res; le maschere precalcolate
     finiscono accanto al GLB come <nome>.webp (il nome è negli extras dell'oggetto)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -221,8 +223,9 @@ def export_glb(objs, path, tex_res, draco=True, image_format='WEBP', quality=82)
     masks = {o['masks'] for o in objs if 'masks' in o}
     for name in masks:
         img = bpy.data.images[name]
-        if img.size[0] > tex_res:
-            img.scale(tex_res, tex_res)
+        mr = mask_res or tex_res
+        if img.size[0] > mr:
+            img.scale(mr, mr)
         img.filepath_raw = os.path.join(os.path.dirname(path), f'{name}.webp')
         img.file_format = 'WEBP'
         bpy.context.scene.render.image_settings.quality = quality
