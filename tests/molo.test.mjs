@@ -35,3 +35,10 @@ test('sul pontile sopra l\'acqua si cammina, non si guada', async () => {
     assert.equal(wading(-0.4, 0.5, true), false, 'sul ponte');
     assert.equal(wading(0.3, 0.3, false), false, 'sulla sabbia');
 });
+test('i moduli del Molo (che importano three) almeno si leggono', async () => {
+    const { spawnSync } = await import('node:child_process');
+    for (const f of ['public/js/regions/molo.js', 'public/js/nebbia-bassa.js', 'public/js/world.js', 'public/js/main.js']) {
+        const r = spawnSync(process.execPath, ['--check', f], { env: process.env, encoding: 'utf8' });
+        assert.equal(r.status, 0, f + ': ' + r.stderr);
+    }
+});

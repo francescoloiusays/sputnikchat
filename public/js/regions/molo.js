@@ -12,12 +12,15 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { moloUrl, MOLO_DECK } from '../shared/molo.js';
 import { waveHeight } from '../shared/onde.js';
 import { BARCA } from '../shared/mare.js';
+import { QUALITY } from '../shared/quality.js';
+import { makeMistBanks } from '../nebbia-bassa.js';
 
 export { moloUrl, MOLO_DECK };
 
 const DRACO = 'https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/';
 const LOD_DIST = [0, 28, 70];
 let loader = null;
+const RAIN = { value: 0 };   // quanto piove (world.wet): il legno scurisce e luccica anche fuori dalla linea dell'acqua
 
 function gltfLoader() {
     if (loader) return loader;
@@ -31,18 +34,20 @@ function useMasks(mat, masks) {
     const m = mat.clone();
     m.aoMap = masks; m.aoMapIntensity = 1;
     m.onBeforeCompile = (s) => {
-        s.fragmentShader = s.fragmentShader
+        s.uniforms.uRain = RAIN;
+        s.fragmentShader = 'uniform float uRain;\n' + s.fragmentShader
             .replace('#include <map_fragment>', `#include <map_fragment>
             #ifdef USE_AOMAP
                 vec4 mk = texture2D(aoMap, vAoMapUv);
-                float mkWet = mk.b, mkAlgae = clamp((1. - mk.a) / .75, 0., 1.);
+                float mkAlgae = clamp((1. - mk.a) / .75, 0., 1.);
+                float mkWet = max(mk.b, uRain * .85 * (.45 + .55 * mk.r));   // sotto le assi e fra le pietre piove meno
                 diffuseColor.rgb *= 1. + .22 * (mk.g - .3);                          // gli spigoli più chiari, consumati
                 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .72, .42), mkAlgae * .8);   // le alghe: verde sporco sul legno, non macchie nere
-                diffuseColor.rgb *= 1. - .38 * mkWet;                                  // il bagnato scurisce
+                diffuseColor.rgb *= 1. - .55 * mkWet;                                  // il bagnato scurisce
             #endif`)
             .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
             #ifdef USE_AOMAP
-                roughnessFactor = mix(roughnessFactor, .28, mkWet * .75 * (1. - mkAlgae * .5));
+                roughnessFactor = mix(roughnessFactor, .38, mkWet * .7 * (1. - mkAlgae * .5));
             #endif`);
     };
     m.customProgramCacheKey = () => 'moloMasks';
@@ -123,16 +128,33 @@ export async function buildMolo(app, tier) {
     };
     tick(0);
     W.animated.push(tick);
+    // la nebbia bassa attorno al Molo (Splendida e Ultra; in Ultra a fette, come un volume)
+    let banks = null;
+    if (tier === 'splendida' || tier === 'ultra') {
+        banks = makeMistBanks({ cx: -2, cz: 104, rMin: 6, rMax: 40, count: 9, layers: QUALITY[tier].volumeFog ? 5 : 2, y: 0.15, height: 1.1, size: [14, 26], seed: 3, base: 0.3 });
+        group.add(banks.group);
+        (W.mistSheets ||= []).push(banks);
+    }
+    // la lanterna: il vetro si accende col buio, la fiamma vecchia (e la sua coppa) sta dentro
+    const glass = [];
+    group.traverse(c => { if (c.isMesh) for (const mm of [].concat(c.material)) if (mm.name === 'vetro') glass.push(mm); });
+    const lightTick = () => {
+        RAIN.value = W.wet || 0;
+        const dark = Math.max(0, Math.min(1, ((W.wispDim ?? 0.3) - 0.3) / 0.7));
+        for (const g of glass) g.emissiveIntensity = 0.35 + 2.4 * dark;
+    };
+    lightTick();
+    W.animated.push(lightTick);
 
     // il vecchio resta pronto: si nasconde solo ora che il nuovo c'è
-    const hidden = [...(W.dockBase || []), ...(W.barcaShell || [])].filter(o => o.visible);
+    const hidden = [...(W.dockBase || []), ...(W.barcaShell || []), ...(W.dockTorch || [])].filter(o => o && o.visible);
     for (const o of hidden) o.visible = false;
 
     return {
         group,
         dispose() {
-            const i = W.animated.indexOf(tick);
-            if (i >= 0) W.animated.splice(i, 1);
+            for (const fn of [tick, lightTick]) { const i = W.animated.indexOf(fn); if (i >= 0) W.animated.splice(i, 1); }
+            if (banks) { W.mistSheets.splice(W.mistSheets.indexOf(banks), 1); banks.dispose(); }
             for (const o of hidden) o.visible = true;
             for (const d of new Set(disposables)) d?.dispose?.();
         },

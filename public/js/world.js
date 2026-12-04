@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { QUALITY, isHigh } from './shared/quality.js';
 import { makeLagoon } from './acqua.js';
 import { MOLO_DECK, moloCut } from './shared/molo.js';
+import { makeMistBanks } from './nebbia-bassa.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ELEMENTS, GATHER, FISH_SPOT, STONES, GRAVES, GRAVES_LEVEL, BOUNTY_BOARD, FOUNTAIN, PHONE_SPOT, CANTO_SEEDS, WHITE_ROOM, TOLL } from './shared/catalog.js';
@@ -529,6 +530,7 @@ export class World {
     // Fuoco procedurale (lo stesso del castello). (x, y, z) è il centro della fiamma.
     // opts.wall = rotazione del muro → torcia a muro con staffa; opts.cup = coppa di ferro sotto la fiamma.
     addTorch(x, y, z, light = false, scale = 1.1, opts = {}) {
+        const parts = {};
         if (opts.wall != null) {
             const s = makeSconce(this.fires);
             s.scale.setScalar(scale);
@@ -539,8 +541,9 @@ export class World {
             const fire = this.fires.make(scale);
             fire.position.set(x, y - scale * 0.42, z);
             this.scene.add(fire);
+            parts.fire = fire;
             if (opts.cup) {
-                const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.09 * scale, 0.14 * scale, 18), new THREE.MeshStandardMaterial({ color: '#2a2628', metalness: 0.85, roughness: 0.45 }));
+                const cup = parts.cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.09 * scale, 0.14 * scale, 18), new THREE.MeshStandardMaterial({ color: '#2a2628', metalness: 0.85, roughness: 0.45 }));
                 cup.position.set(x, y - scale * 0.46, z); cup.castShadow = true;
                 this.scene.add(cup);
             }
@@ -557,6 +560,7 @@ export class World {
             this.scene.add(l);
             this.lights.push({ l, base: 26, sp: 3 + Math.random() * 3, out: true });
         }
+        return parts;
     }
     addTorchPost(x, z, light, h = 2.2) {
         const y = this.terrainAt(x, z);
@@ -678,7 +682,14 @@ export class World {
         });
         const r = rng(7);
         this.mist = [];
-        for (let i = 0; i < 46; i++) {
+        this.mistSheets = [];
+        // Splendida e Ultra: banchi distesi sull'acqua (in Ultra a fette, come un volume), non sprite girati verso di noi
+        if (this.alta) {
+            const banks = makeMistBanks({ cx: 0, cz: -20, rMin: 50, rMax: 160, count: 24, layers: this.Q.volumeFog ? 5 : 2, y: 0.3, height: 1.8, size: [26, 56], seed: 7, base: 0.34 });
+            this.scene.add(banks.group);
+            this.mistSheets.push(banks);
+        }
+        for (let i = 0; i < (this.alta ? 0 : 46); i++) {
             const op = 0.12 + r() * 0.1;
             const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, opacity: op, depthWrite: false }));
             const a = r() * Math.PI * 2, d = 50 + r() * 110;
@@ -1366,7 +1377,8 @@ export class World {
         boat.userData.reflect = true;
         this.scene.add(boat); this.dockBase.push(boat);
         this.animated.push((dt, t) => { boat.position.y = 0.15 + Math.sin(t * 1.2) * 0.06; boat.rotation.z = Math.sin(t * 0.9) * 0.05; });
-        this.addTorch(x - w / 2 - 0.1, y + 1.95, z1, true, 0.9, { cup: true });
+        const tip = this.addTorch(x - w / 2 - 0.1, y + 1.95, z1, true, 0.9, { cup: true });
+        this.dockTorch = [tip.fire, tip.cup];   // nel Molo HD la fiamma sta dentro la lanterna di vetro
         // la lanterna in punta si specchia nell'acqua vera
         this.lagoon?.setLights([{ position: new THREE.Vector3(x - w / 2 - 0.1, y + 1.95, z1), color: 0xffb070, power: 26, radius: 0.18 }]);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 12), this.matWood); pole.position.set(x - w / 2 - 0.1, y + 0.8, z1); this.scene.add(pole);
@@ -1742,6 +1754,7 @@ export class World {
         this.wet += (rain - this.wet) * (rain > this.wet ? 0.012 : 0.0015);
         for (const [m, dry, wet] of this.wetMats) m.roughness = dry + (wet - dry) * this.wet;
         for (const m of this.mist) { m.s.material.color.copy(S.mist); m.s.material.opacity = m.op * S.mistI; }
+        for (const b of this.mistSheets || []) b.update(this.mistT || 0, S);
         this.wispDim = 0.3 + 0.7 * (1 - S.day);
         SNOW_COVER.value = S.cover;
         this.grass?.applyEnv(S, ind);
@@ -1812,6 +1825,8 @@ export class World {
             w.s.material.opacity = (0.55 + Math.sin(t * 2 + w.a) * 0.35) * (this.wispDim ?? 1);
         }
         for (const m of this.mist) { m.a += m.sp * dt; m.s.position.x = Math.cos(m.a) * m.d; m.s.position.z = -20 + Math.sin(m.a) * m.d; }
+        this.mistT = t;
+        for (const b of this.mistSheets || []) b.update(t);
         for (const fn of [...this.animated]) fn(dt, t);
         this.updateGather(dt, t, focus);
         this.fires.update(t);

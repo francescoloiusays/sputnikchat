@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il Molo, prima e dopo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet field notebook of a foggy island, calm and exact.
+   IDEA: a photographer's contact sheet: one large print with a sliding veil between old and new.
+   PICTURE: the before/after viewer itself, large, at the top.
+   COLOUR and TYPE: dusk violet ground, mist grey ink, one lantern amber accent; Cormorant for titles, Inter for text.
+   LAYOUT: title, viewer with view and hour pickers, contact strip of the 12 shots, measurements table. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ece9f1,#17131f);--panel:light-dark(#ffffff,#211b2c);--ink:light-dark(#221c2b,#e7e3ee);
+  --soft:light-dark(#5d5568,#a8a0b6);--line:light-dark(#d6d0df,#352d42);--amber:light-dark(#b8621b,#ffb067);--violet:light-dark(#5b4a86,#a99bd6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,5vw,52px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 10px;text-wrap:balance}
+h2{font:600 30px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 14px}
+.lead{color:var(--soft);max-width:68ch;margin:0}
+.view{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;margin-top:24px;align-items:start}
+.cmp{position:relative;aspect-ratio:2272/1885;border-radius:10px;overflow:hidden;background:#000;box-shadow:0 18px 50px -24px rgba(20,10,40,.7);user-select:none;touch-action:pan-y}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cmp .before{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.cmp .bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 12px rgba(255,176,103,.8);pointer-events:none}
+.cmp .knob{position:absolute;top:50%;left:var(--x,50%);width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(23,19,31,.75);border:2px solid #fff;pointer-events:none;display:grid;place-items:center;color:#fff;font-size:15px}
+.cmp .tag{position:absolute;top:12px;padding:3px 10px;border-radius:99px;background:rgba(23,19,31,.7);color:#fff;font-size:13px;pointer-events:none}
+.cmp .tag.l{left:12px}.cmp .tag.r{right:12px;color:#ffcf9e}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.cmp:focus-within{outline:3px solid var(--amber);outline-offset:3px}
+.side{display:grid;gap:18px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.pick button[aria-pressed=true]{border-color:var(--amber);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.pick button:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.lbl{font-size:13px;color:var(--soft);margin:0 0 6px}
+.note{font-size:15px;color:var(--soft);margin:0;border-left:2px solid var(--amber);padding-left:12px}
+.num{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.num div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.num b{display:block;font:600 22px/1.2 Inter,sans-serif;white-space:nowrap}
+.num span{font-size:13px;color:var(--soft)}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.strip button{padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none;cursor:pointer;position:relative;aspect-ratio:2272/1885}
+.strip button[aria-current=true]{border-color:var(--amber)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.strip small{position:absolute;left:6px;bottom:6px;background:rgba(23,19,31,.72);color:#fff;font-size:13px;padding:1px 7px;border-radius:5px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--amber)}
+@media(max-width:820px){.view{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.cmp .before,.cmp .bar,.cmp .knob{transition:clip-path .05s linear}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>Il Molo, prima e dopo</h1>
+  <p class="lead">Le stesse tre inquadrature, alle stesse ore e con lo stesso tempo, a livello Splendida. A sinistra il pontile di prima, a destra quello nuovo fatto in Blender: assi con il legno vero, maschere di bagnato e alghe, lanterna che si accende col buio, nebbia bassa sull'acqua. Trascina la linea, o usa le frecce.</p>
+  <div class="view">
+    <div class="cmp" id="cmp">
+      <img id="imA" alt="">
+      <img id="imB" class="before" alt="">
+      <div class="bar"></div><div class="knob">&#8596;</div>
+      <span class="tag l">prima</span><span class="tag r">dopo</span>
+      <input id="rng" type="range" min="0" max="100" value="50" aria-label="Linea fra prima e dopo">
+    </div>
+    <div class="side">
+      <div><p class="lbl">Inquadratura</p><div class="pick" id="pv"></div></div>
+      <div><p class="lbl">Ora e tempo</p><div class="pick" id="pc"></div></div>
+      <div class="num" id="num"></div>
+      <p class="note" id="nt"></p>
+    </div>
+  </div>
+</section>
+<section class="band">
+  <h2>Tutte le foto</h2>
+  <div class="strip" id="strip"></div>
+</section>
+<section class="band">
+  <h2>Quanto costa disegnarlo</h2>
+  <p class="lead" style="margin-bottom:14px">Tempo per fotogramma, draw call e triangoli di un fotogramma intero, misurati con <code>__misura()</code> sullo stesso PC. Attenzione: le foto di dopo sono state disegnate a 2272×1885 pixel, quelle di prima a 800×600, cioè nove volte meno pixel: i millisecondi non si confrontano, le draw call sì. Le foto di prima sono 4:3 e qui sono tagliate ai lati per combaciare.</p>
+  <div class="scroll"><table id="tab"><thead><tr><th>Inquadratura</th><th>Ora</th><th>Tempo</th><th class="n">ms prima</th><th class="n">ms dopo</th><th class="n">draw call prima</th><th class="n">draw call dopo</th><th class="n">triangoli dopo</th></tr></thead><tbody></tbody></table></div>
+</section>
+<script>
+{
+const V = ['molo1', 'molo2', 'molo3'];
+const VN = { molo1: 'Dalla riva', molo2: 'Dalla barca', molo3: "Verso l'isola" };
+const C = [['10', 'sereno', 'Mattina'], ['19.5', 'sereno', 'Tramonto'], ['23', 'sereno', 'Notte'], ['10', 'pioggia', 'Pioggia']];
+const NOTE = {
+  '10-sereno': 'Luce piena: si vedono le assi una per una, i chiodi, le pietre della riva.',
+  '19.5-sereno': 'Tramonto: il viola entra nel cielo e nell\'acqua.',
+  '23-sereno': 'Notte: il vetro della lanterna si accende e si riflette lungo l\'acqua.',
+  '10-pioggia': 'Pioggia: il legno scurisce e prende un po\' di lucido.'
+};
+// [ms, draw call, triangoli in milioni]
+const PRIMA = {"molo1-10-sereno":[13.25,3048],"molo1-19.5-sereno":[6.02,597],"molo1-23-sereno":[5.58,628],"molo1-10-pioggia":[5.48,628],"molo2-10-sereno":[5.37,602],"molo2-19.5-sereno":[6.33,1031],"molo2-23-sereno":[6.41,1050],"molo2-10-pioggia":[6.30,1049],"molo3-10-sereno":[12.00,2838],"molo3-19.5-sereno":[14.16,3146],"molo3-23-sereno":[13.39,2996],"molo3-10-pioggia":[13.41,2996]};
+const DOPO = {"molo1-10-sereno":[11.69,582,1.82],"molo1-19.5-sereno":[13.19,668,1.92],"molo1-23-sereno":[12.73,669,1.92],"molo1-10-pioggia":[11.26,641,1.90],"molo2-10-sereno":[12.51,966,2.36],"molo2-19.5-sereno":[12.21,986,2.37],"molo2-23-sereno":[12.45,987,2.37],"molo2-10-pioggia":[12.64,975,2.36],"molo3-10-sereno":[19.31,3577,3.27],"molo3-19.5-sereno":[21.23,3612,3.30],"molo3-23-sereno":[21.58,3614,3.30],"molo3-10-pioggia":[19.18,3512,3.17]};
+let v = 'molo2', c = 2;
+const key = (vv, cc) => `${vv}-${C[cc][0]}-${C[cc][1]}`;
+const file = (dir, vv, cc) => `${dir}/${key(vv, cc)}-splendida.jpg`;
+const fmt = (n, d = 2) => n == null ? '–' : n.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d });
+const $ = (id) => document.getElementById(id);
+function pickers() {
+  $('pv').innerHTML = V.map(x => `<button type="button" data-v="${x}" aria-pressed="${x === v}">${VN[x]}</button>`).join('');
+  $('pc').innerHTML = C.map((x, i) => `<button type="button" data-c="${i}" aria-pressed="${i === c}">${x[2]}</button>`).join('');
+}
+function show() {
+  const k = key(v, c), p = PRIMA[k], d = DOPO[k];
+  $('imA').src = file('dopo', v, c); $('imA').alt = `${VN[v]}, ${C[c][2].toLowerCase()}, dopo`;
+  $('imB').src = file('prima', v, c); $('imB').alt = `${VN[v]}, ${C[c][2].toLowerCase()}, prima`;
+  $('num').innerHTML = `<div><b>${fmt(p?.[0])} &#8594; ${fmt(d?.[0])}</b><span>ms per fotogramma</span></div><div><b>${p?.[1] ?? '–'} &#8594; ${d?.[1] ?? '–'}</b><span>draw call</span></div>`;
+  $('nt').textContent = NOTE[`${C[c][0]}-${C[c][1]}`];
+  pickers();
+  for (const b of $('strip').children) b.setAttribute('aria-current', b.dataset.k === k);
+}
+$('strip').innerHTML = V.flatMap(vv => C.map((x, i) => `<button type="button" data-k="${key(vv, i)}" data-v="${vv}" data-c="${i}"><img loading="lazy" src="${file('dopo', vv, i)}" alt="${VN[vv]}, ${x[2].toLowerCase()}"><small>${VN[vv]} · ${x[2]}</small></button>`)).join('');
+$('tab').tBodies[0].innerHTML = V.flatMap(vv => C.map((x, i) => {
+  const k = key(vv, i), p = PRIMA[k], d = DOPO[k];
+  return `<tr><td>${VN[vv]}</td><td>${x[0].replace('.', ',')}</td><td>${x[1]}</td><td class="n">${fmt(p[0])}</td><td class="n">${fmt(d?.[0])}</td><td class="n">${p[1]}</td><td class="n">${d?.[1] ?? '–'}</td><td class="n">${d ? fmt(d[2]) + ' M' : '–'}</td></tr>`;
+})).join('');
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v) v = b.dataset.v;
+  if (b.dataset.c) c = +b.dataset.c;
+  if (b.dataset.v || b.dataset.c) { show(); if (b.dataset.k) $('cmp').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+});
+const rng = $('rng'), cmp = $('cmp');
+rng.addEventListener('input', () => cmp.style.setProperty('--x', rng.value + '%'));
+show();
+}
+</script>
+</body>
+</html>
