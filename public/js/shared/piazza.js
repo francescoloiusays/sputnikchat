@@ -40,12 +40,14 @@ export function puddleStep(level, rain, cover, dt) {
 
 // l'interno nuovo prende il posto del vecchio solo quando il giocatore non ci sta dentro
 export const canSwapInterior = (insideId, shopId) => insideId !== shopId;
-// il cambio una volta sola: step(dentro) spegne i mobili vecchi (hide(old, true)) appena si può; restore() li rende
+// il cambio una volta sola: step(dentro, pronto) spegne i mobili vecchi (hide(old, true)) appena si può;
+// pronto = la Piazza HD è arrivata (i muri vecchi sono spenti): se non lo è più, i mobili vecchi tornano; restore() li rende
 export function interiorSwapper(shopId, old, hide) {
     let done = false;
     return {
         get done() { return done; },
-        step(insideId) {
+        step(insideId, ready = true) {
+            if (!ready) { if (done) { done = false; hide(old, false); } return false; }
             if (!done && canSwapInterior(insideId, shopId)) { done = true; hide(old, true); }
             return done;
         },

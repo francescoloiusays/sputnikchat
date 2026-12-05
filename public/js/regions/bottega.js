@@ -30,6 +30,8 @@ export async function buildBottega(app, tier, id) {
     group.position.copy(S.grp.position); group.rotation.copy(S.grp.rotation);
     for (const lod of Object.values(parts)) group.add(lod);
     applyCloth(group, tier);           // le stoffe in cache, condivise: non si liberano qui
+    // i programmi si compilano ora (il gruppo dev'essere visibile per compile), non quando ti avvicini alla porta
+    try { if (app.renderer?.compileAsync && app.camera) await app.renderer.compileAsync(group, app.camera, app.scene); } catch (e) { /* al primo disegno */ }
     group.visible = false;
 
     // dentro la bottega si vede solo ciò che sta nei gruppi del suo interno
@@ -47,7 +49,8 @@ export async function buildBottega(app, tier, id) {
         const inside = app.interior?.id ?? null;
         const p = app.player?.pos;
         const d = p ? Math.hypot(p.x - door.x, p.z - door.z) : Infinity;
-        group.visible = swap.step(inside) && interiorShown(inside, id, d);
+        // il cambio aspetta la Piazza HD: finché i muri vecchi sono accesi la pelle nuova ci si sovrapporrebbe
+        group.visible = swap.step(inside, !!W.piazzaHD) && interiorShown(inside, id, d);
         if (shadows !== (inside === id)) { shadows = inside === id; for (const c of casters) c.castShadow = shadows; }
     };
     tick();

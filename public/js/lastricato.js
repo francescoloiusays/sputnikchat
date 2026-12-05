@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { paveWeight, puddleStep, PAVE_BOUNDS, PLAZA } from './shared/piazza.js';
-import { hideInMirror } from './shared/riflesso.js';
+import { hideInMirror, mirrorTicker } from './shared/riflesso.js';
 import { OVER } from './world.js';
 
 const STEP = 0.25;        // lato della griglia (m)
@@ -70,7 +70,8 @@ const GLSL_NOISE = `
         return d / l * ring * sin((l - r) * 90.);
     }`;
 
-export function makeLastricato(app, tier) {
+// include: gruppi che stanno all'origine ma devono entrare nel riflesso (la Piazza HD)
+export function makeLastricato(app, tier, { include = [] } = {}) {
     const W = app.world;
     const geo = buildGeometry(W);
     const photo = W.photo('cobblestone_floor_04', 1);
@@ -129,7 +130,7 @@ export function makeLastricato(app, tier) {
     group.add(mesh);
 
     // lo specchio delle pozzanghere (Splendida, Ultra): uno solo, all'altezza della piazza
-    let mirror = null;
+    let mirror = null, turn = null;
     if (tier === 'splendida' || tier === 'ultra') {
         const r = new THREE.Vector2(); app.renderer?.getDrawingBufferSize?.(r);
         const tw = Math.max(512, Math.round((r.x || 1600) / 2)), th = Math.max(256, Math.round((r.y || 900) / 2));
@@ -143,18 +144,19 @@ export function makeLastricato(app, tier) {
         group.add(mirror);
         U.uMirror.value = mirror.getRenderTarget().texture;
         const reflect = mirror.onBeforeRender, skip = [], q = {}, cellOf = new WeakMap(), inv = new THREE.Matrix4();
-        let frame = 0;
+        turn = mirrorTicker(2);
         mirror.onBeforeRender = function (renderer, scene, camera) {
             if (scene.overrideMaterial) return;   // la passata dell'ombra di contatto
-            // un fotogramma sì e uno no: le gocce increspano comunque il riflesso, e costa la metà (misurato: +0,9 ms invece di +2,1)
-            if (frame++ % 2) return;
+            // un fotogramma sì e uno no, e solo per la telecamera del gioco (non dentro il vetro dello specchio incantato):
+            // le gocce increspano comunque il riflesso, e costa la metà (misurato: +0,9 ms invece di +2,1)
+            if (!turn.turn(camera === app.camera)) return;
             skip.length = 0;
             const cp = camera.position, stream = app.stream;
             if (stream) for (const b of stream.list) cellOf.set(b.g, b);
             for (const c of scene.children) {
                 if (!c.visible || c.isLight || c === W.terrain || c === app.sky) continue;
                 const b = cellOf.get(c);
-                q.reflect = !!c.userData.reflect; q.isGroup = !!c.isGroup; q.cell = !!b;
+                q.reflect = !!c.userData.reflect; q.include = include.includes(c); q.isGroup = !!c.isGroup; q.cell = !!b;
                 q.posLenSq = c.position.lengthSq(); q.dist = c.position.distanceTo(cp);
                 q.cellDist = b ? b.sphere.center.distanceTo(cp) - b.sphere.radius : 0;
                 if (c !== group && hideInMirror(q, MIRROR_RANGE)) { skip.push(c); c.visible = false; }
@@ -171,12 +173,15 @@ export function makeLastricato(app, tier) {
     let level = 0, t = 0, forced = null;
     const api = {
         group, mesh, mirror,
+        // quando le foto dei ciottoli sono arrivate: prima il lastricato sarebbe nero
+        ready: W.texReady ? W.texReady(photo.map, photo.normalMap, photo.roughnessMap) : Promise.resolve(),
         get level() { return level; },
         // per le prove: fissa il livello delle pozzanghere (null: torna alla pioggia vera)
         setLevel(v) { forced = v; if (v != null) level = v; },
         update(dt) {
             const S = W.envS;
             t += dt;
+            turn?.tick();
             if (forced == null) level = puddleStep(level, S?.rain || 0, S?.cover || 0, dt);
             U.uLevel.value = level; U.uWet.value = W.wet || 0; U.uRain.value = (S?.rain || 0) * (1 - (S?.cover || 0)); U.uTime.value = t;
             if (mirror) {

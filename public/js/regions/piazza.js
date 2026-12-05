@@ -86,16 +86,24 @@ export async function buildPiazza(app, tier) {
     // la neve sui tetti
     group.traverse(c => { if (c.isMesh) for (const mm of [].concat(c.material)) if (/^tetto/.test(mm.name) && !mm.userData.snow) { mm.userData.snow = true; snowOn(mm); } });
     // il lastricato con le pozzanghere
-    const pave = makeLastricato(app, tier);
+    const pave = makeLastricato(app, tier, { include: [group] });   // il gruppo sta all'origine: senza include il riflesso lo salterebbe
     group.add(pave.group);
+    await pave.ready;                  // i ciottoli devono esserci prima che il vecchio disco si spenga
 
     // l'arrivo: mezzo secondo di dissolvenza, poi il vecchio si spegne
+    // i programmi si compilano adesso, senza e con la dissolvenza: non nel fotogramma in cui il vecchio si spegne
+    const R = app.renderer, cam = app.camera;
+    if (R?.initTexture) for (const a of atlases) R.initTexture(a);   // gli atlanti delle finestre salgono ora sulla scheda video, non nel fotogramma del cambio
+    for (const w of windows) w.visible = true;   // compile salta ciò che non è visibile: le finestre si compilano con gli altri
+    try { if (R?.compileAsync && cam) await R.compileAsync(group, cam, app.scene); } catch (e) { /* si compilerà al primo disegno */ }
     const fading = [];
     group.traverse(c => {
         if (!c.isMesh || c === pave.mirror) return;
         for (const mm of [].concat(c.material)) if (!mm.isShaderMaterial && !fading.includes(mm)) fading.push(mm);
     });
     for (const mm of fading) { mm.userData.opacity0 = mm.opacity; mm.alphaHash = true; mm.opacity = 0; mm.needsUpdate = true; }
+    try { if (R?.compileAsync && cam) await R.compileAsync(group, cam, app.scene); } catch (e) { /* idem */ }
+    for (const w of windows) w.visible = false;  // si riaccendono a dissolvenza finita
     const O = W.piazzaOld || { lastricato: [], muretti: [], obelisco: [], bracieri: [], cornice: [], gusci: {}, finestre: {} };
     const old = [...O.lastricato, ...O.muretti, ...O.obelisco, ...O.bracieri, ...O.cornice, ...Object.values(O.gusci).flat(), ...Object.values(O.finestre).flat()].filter(Boolean);
     const hideOld = (on) => (app.stream ? app.stream.suppress(old, on) : suppress(old, on));
@@ -110,6 +118,7 @@ export async function buildPiazza(app, tier) {
         for (const mm of fading) { mm.alphaHash = false; mm.opacity = mm.userData.opacity0; mm.needsUpdate = true; }
         for (const w of windows) w.visible = true;
         hideOld(true);
+        W.piazzaHD = true;             // ora le botteghe HD possono prendere il posto dei mobili vecchi
     };
     let t = 0;
     const tick = (dt) => {
@@ -126,6 +135,7 @@ export async function buildPiazza(app, tier) {
         group,
         dispose() {
             const i = W.animated.indexOf(tick); if (i >= 0) W.animated.splice(i, 1);
+            W.piazzaHD = false;
             if (arrived) hideOld(false);
             for (const [b, z] of boards) b.position.z = z;
             for (const [I, g] of shells) if (I) { const k = I.groups.indexOf(g); if (k >= 0) I.groups.splice(k, 1); }

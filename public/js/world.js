@@ -357,9 +357,11 @@ export class World {
         this.t = 0;
         const L = new THREE.TextureLoader();
         const alta = isHigh(this.quality);
-        const tex = (file, srgb, rx = 1, ry = rx, aniso = alta ? 8 : 4) => { const t = L.load(file); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; return t; };
+        // ogni texture tiene la promessa del suo arrivo (userData.loaded): chi deve aspettarla usa texReady
+        const tex = (file, srgb, rx = 1, ry = rx, aniso = alta ? 8 : 4) => { let done; const t = L.load(file, () => done(), undefined, () => done()); t.userData.loaded = new Promise(r => { done = r; }); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; return t; };
         // in qualità alta i materiali sono fotografici (Poly Haven, CC0, in public/tex): colore, rilievo e ruvidità
         this.photo = (name, rx = 1, ry = rx) => ({ map: tex(`./tex/${name}_diff.jpg`, true, rx, ry), normalMap: tex(`./tex/${name}_nor.jpg`, false, rx, ry, 4), roughnessMap: tex(`./tex/${name}_rough.jpg`, false, rx, ry, 2), roughness: 1 });
+        this.texReady = (...ts) => Promise.all(ts.map(t => t?.userData?.loaded));
         this.alta = alta;
         this.texFloor = tex('./pavimento.jpg', true);
         this.matWall = new THREE.MeshStandardMaterial(alta ? { ...this.photo('castle_wall_slates'), color: '#b4adc0' } : { map: tex('./muro.jpg', true), roughness: 0.95, color: '#c9c0d6' });
@@ -760,6 +762,7 @@ export class World {
         const res = this.alta ? 512 : 256;
         const glass = new Reflector(new THREE.CircleGeometry(0.74, 40).scale(1, 1.45, 1), { color: 0xb8b0d8, textureWidth: res, textureHeight: Math.round(res * 1.45), clipBias: 0.003 });
         glass.position.set(0, 1.55, 0.012); mirror.add(glass);
+        glass.userData.noReflect = true;   // non entra nel riflesso delle pozzanghere (sarebbe uno specchio dentro uno specchio, ogni fotogramma)
         // un alone viola sul bordo, perché resti uno specchio incantato
         const halo = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.76, 40).scale(1, 1.45, 1), new THREE.MeshBasicMaterial({ color: '#8a5aff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
         halo.position.set(0, 1.55, 0.02); mirror.add(halo);

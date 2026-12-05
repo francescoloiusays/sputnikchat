@@ -118,3 +118,15 @@ Note:
 - I numeri di Telefono restano quelli di prima a meno dei passanti (fra 560 e 870 draw call a seconda di dove sta il giocatore).
 - Nelle foto di fila (24 a Splendida) la pioggia di uno scatto lascia un po' d'acqua per i successivi (asciuga in circa 4 minuti): alcune foto «sereno» hanno pozze piccole. La sequenza delle pozzanghere è stata rifatta da capo, dopo un ricaricamento, con la piazza davvero asciutta.
 - Foto di Leggera e Telefono: `dopo/*_leggera.jpg`, `dopo/*_telefono.jpg` (1040×780).
+
+### Il fotogramma del cambio (piazza1, Splendida, rapporto pixel 0,9, 1600×1200)
+
+Il fotogramma in cui la Piazza HD prende il posto della vecchia, dopo la revisione (programmi compilati prima, atlanti caricati prima, finestre comprese):
+
+| | totale ms | suppress ms | disegno ms |
+|---|---|---|---|
+| fotogramma prima | 22,0 | 0 | 19,1 |
+| **cambio** | **59,1** | 6,3 | 49,4 |
+| fotogramma dopo | 23,6 | 0 | 19,4 |
+
+Prima della revisione il cambio costava 83 ms. A cambio avvenuto il disegno torna a ~15 ms; rifare a caldo suppress e alphaHash costa ~4 e ~0 ms: i ~30 ms in più sono il primo disegno, una volta sola, quando la piazza arriva (a 290 m).
