@@ -152,11 +152,8 @@ Ogni capitolo ha una **scelta** su un rapporto. La scelta resta (`ans`, come il 
 
 ### La dedica
 
-- Dopo «Fine del Libro V», un cartoncino nero come quello di Rob (`ROB_DEDICA`): **«A Lucia.»** seguito da una frase sulle nonne (Francesco). Lux è Lucia.
-- La frase la sceglie Francesco tra queste proposte di Claude, o la scrive lui:
-  - «A Lucia. E a tutte le nonne, che ci tengono per mano anche quando non le vediamo più.»
-  - «A Lucia. E a tutte le nonne che ci hanno chiesto se avevamo mangiato.»
-  - «A Lucia. Le nonne non se ne vanno: diventano il posto da cui veniamo.»
+- Dopo «Fine del Libro V», un cartoncino nero come quello di Rob (`ROB_DEDICA`). Lux è Lucia.
+- La dedica intera (scelta di Francesco): **«A Lucia. E a tutte le nonne che ci hanno chiesto se avevamo mangiato.»**
 - Non si nomina il nipote o la nipote che gioca.
 
 ### Che cosa si fa su Sirika: Sirika tranquilla (Francesco)
