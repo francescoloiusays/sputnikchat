@@ -26,6 +26,7 @@ function applyL2(app, st) {
     if (!app.me || !st) return;
     app.me.libro2 = st;
     app.l2?.refresh();
+    app.refreshKid?.();   // Libro V: il bambino cresce a ogni capitolo
     app.updateThreadNow?.();
     app.panels.refresh?.(['npc']);
 }

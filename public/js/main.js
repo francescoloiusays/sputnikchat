@@ -51,7 +51,7 @@ import { L2World, l2Door } from './libro2-ui.js';
 import { RobWorld } from './rob-ui.js';
 import { Erranti } from './erranti.js';
 import { Epoca } from './epoca.js';
-import { SIRIKA_PLACES } from './shared/sirika.js';
+import { SIRIKA_PLACES, kidAge } from './shared/sirika.js';
 import { Genti, genteDone } from './genti-ui.js';
 
 const ANIMS = ['idle', 'walk', 'run', 'air', 'sit'];
@@ -511,9 +511,14 @@ class Game {
     unspentPoints() { const t = this.me?.talents || {}; return Math.max(0, talentPoints(this.me?.level || 1) - TALENT_IDS.reduce((a, k) => a + (t[k] || 0), 0)); }
     isFriend(id) { return !!this.me?.friends?.some(f => f.id === id); }
     tagSub() { const me = this.me || {}; return `${(me.titleOn && TITLES[me.titleOn]?.name) || titleFor(me.level || 1)} · Lv ${me.level || 1}${me.rebirths ? ' ' + '★'.repeat(me.rebirths) : ''}`; }
+    // il personaggio nel mondo: su Sirika il bambino (Libro V: l'età viene dal capitolo, la maglietta da Teresa)
+    charLook() { return this.world?.era === 'sirika' ? { kid: kidAge(this.me?.libro2), top: this.me?.sirikaTop } : this.look(); }
+    // cresce a ogni capitolo e torna grande sull'isola di oggi
+    refreshKid() { if (this.myChar && this.me && JSON.stringify(this.charLook()) !== this.kidSig) this.buildMyCharacter(); }
     buildMyCharacter() {
         if (this.myChar) this.myChar.dispose();
-        this.myChar = new Character(this.me.appearance, this.look(), { name: this.me.name, sub: this.tagSub(), color: '#ffd23a' });
+        this.kidSig = JSON.stringify(this.charLook());
+        this.myChar = new Character(this.me.appearance, this.charLook(), { name: this.me.name, sub: this.tagSub(), color: '#ffd23a' });
         this.myChar.root.position.copy(this.player.pos);
         this.myChar.root.rotation.y = this.player.yaw;
         if (this.myChar.tag) this.myChar.tag.visible = false;
@@ -575,13 +580,13 @@ class Game {
         setTimeout(() => updateThread(this), 0);
         const prev = this.me;
         const oldCoins = prev && !prev.offline ? prev.coins : null;
-        const oldLook = prev ? JSON.stringify(this.look()) : '';
+        const oldLook = prev ? JSON.stringify(this.charLook()) : '';
         this.me = p;
         this.l2?.refresh();
         this.robW?.refresh();
         this.casa?.refresh();
         if (oldCoins != null && p.coins !== oldCoins) this.coinPop(p.coins - oldCoins);
-        const newLook = JSON.stringify(this.look());
+        const newLook = JSON.stringify(this.charLook());
         this.local.look = this.look();
         this.saveLocal();
         if (this.myChar && (oldLook !== newLook || prev?.offline)) this.buildMyCharacter();
@@ -1171,6 +1176,7 @@ class Game {
         for (const I of this.interiors?.list || []) if (I.id === 'forgia' || I.id === 'sartoria') I.off = era === 'sirika';
         for (const I of this.interiors?.list || []) if (I.era) I.off = I.era !== era;
         this.env.sirika = era === 'sirika';
+        this.refreshKid();
         this.epoca?.arrive();      // il giocatore passa dalla cripta alla chiesa (o dalla casetta alla cripta) dietro il bianco
         this.l2?.refresh();
         this.robW?.refresh();      // i segni del ramo di Rob sono dell'isola di oggi
@@ -1787,7 +1793,7 @@ class Game {
         }
         const next = P.pos.clone();
         next.x += P.vel.x * dt; next.z += P.vel.z * dt;
-        if (!W.collide(next, 0.35, P.pos.y)) {
+        if (!W.collide(next, 0.35, P.pos.y, this.myChar?.topY || 1.8)) {
             next.x = P.pos.x; next.z = P.pos.z; P.vel.x = P.vel.z = 0;
             // in mare aperto la corrente respinge: un avviso ogni tanto
             if (W.lastBlock === 'mare' && !(this.seaWarnT > performance.now())) {
@@ -1859,7 +1865,7 @@ class Game {
     updateCamera(dt) {
         if (this.camOverride) return this.camOverride(dt);   // le scene guidate (la grande cena di Rob)
         const P = this.player, C = this.cam;
-        const h = (this.me?.appearance?.height || 1);
+        const h = this.myChar?.app?.height || this.me?.appearance?.height || 1;   // il bambino di Sirika guarda più in basso
         C.dist += (C.wantDist - C.dist) * Math.min(1, dt * 3);
         const head = P.pos.clone().add(new THREE.Vector3(0, 1.6 * h, 0));
         if (C.first) {

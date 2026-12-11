@@ -93,3 +93,30 @@ test('i numeri copiati da world.js sono quelli veri', () => {
     // la porta della cripta (rovine.js): kx = C.x, porta a Z0 − 3.2 + 2, Z0 = C.z − 7
     assert.ok(Math.hypot(CRIPTA.x - ISOLA.CEMETERY.x, CRIPTA.z - (ISOLA.CEMETERY.z - 7 - 3.2 + 2)) <= 1.5);
 });
+
+test('il bambino: Character legge look.kid prima di vestire, e la sua altezza non viene alzata a 0,85', async () => {
+    const fs = await import('fs');
+    const c = fs.readFileSync('public/js/character.js', 'utf8');
+    const k = c.indexOf('if (look?.kid)'), eq = c.indexOf('const torsoItem = ITEMS[this.look.torso]');
+    assert.ok(k > 0 && eq > 0 && k < eq, 'look.kid si legge prima dei pezzi dell\'equipaggiamento');
+    assert.match(c, /appearance = kidAppearance\(appearance, look\.kid, look\.top\); look = \{ kid: look\.kid \};/);
+    assert.match(c, /if \(this\.look\.kid\) a\.height = kidAppearance\(sanitizeAppearance\(this\.adult\), this\.look\.kid\)\.height;/);
+    assert.match(c, /setLook\(look\) \{ this\.build\(this\.adult \?\? this\.app, look\); \}/);
+    const a = { height: 1.0, beard: 'folta' };
+    assert.ok(kidAppearance(a, 15).height < a.height);
+    assert.ok(kidAppearance(a, 6).height < 0.85, 'a 6 anni sotto il minimo degli adulti');
+    // la folla di Sirika: i bambini passano da look.kid (sennò sarebbero alti come gli adulti)
+    assert.match(fs.readFileSync('public/js/sirika/gente.js', 'utf8'), /new Character\(look\(r, kid\), kid \? \{ kid, top: /);
+});
+
+test('il proprio personaggio: su Sirika è il bambino, cresce a ogni capitolo, telecamera e muri seguono l\'altezza', async () => {
+    const fs = await import('fs');
+    const m = fs.readFileSync('public/js/main.js', 'utf8');
+    assert.match(m, /charLook\(\) \{ return this\.world\?\.era === 'sirika' \? \{ kid: kidAge\(this\.me\?\.libro2\), top: this\.me\?\.sirikaTop \} : this\.look\(\); \}/);
+    assert.match(m, /new Character\(this\.me\.appearance, this\.charLook\(\)/);
+    assert.match(m, /this\.kidSig = JSON\.stringify\(this\.charLook\(\)\)/);
+    assert.match(m, /this\.world\.setEra\(era[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n\s*this\.refreshKid\(\);/);
+    assert.match(m, /const h = this\.myChar\?\.app\?\.height \|\| this\.me\?\.appearance\?\.height \|\| 1;/);
+    assert.match(m, /W\.collide\(next, 0\.35, P\.pos\.y, this\.myChar\?\.topY \|\| 1\.8\)/);
+    assert.match(fs.readFileSync('public/js/libro2-ui.js', 'utf8'), /app\.refreshKid\?\.\(\);/);
+});

@@ -8,6 +8,7 @@ import { isHigh } from './shared/quality.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ITEMS, MATERIALS, HANDLES, GEMS, ELEMENTS, sanitizeAppearance } from './shared/catalog.js';
 import { Relief, tileHeights } from './realism.js';
+import { kidAppearance } from './shared/sirika.js';
 
 // bagliore morbido per scie, infusioni e aure (una sola texture per tutti)
 let glowTex = null;
@@ -1133,12 +1134,17 @@ export class Character {
     }
 
     build(appearance, look) {
+        // Libro V: su Sirika sei un bambino (look.kid = età): le tue fattezze più piccole, i vestiti di tutti
+        // i giorni (look.top: la maglietta di Teresa), niente armi, armature, mantelli né aura
+        this.adult = appearance;
+        if (look?.kid) { appearance = kidAppearance(appearance, look.kid, look.top); look = { kid: look.kid }; }
         if (this.body) this.root.remove(this.body);
         if (this.faceMat) this.faceMat.dispose();
         this.halo = null;
         this.rainHood = null; this.hooded = false; this.hoodHide = [];   // il cappuccio da pioggia si rifà alla prima goccia
         const a = this.app = sanitizeAppearance(appearance);
         this.look = look || {};
+        if (this.look.kid) a.height = kidAppearance(sanitizeAppearance(this.adult), this.look.kid).height;   // sotto il minimo degli adulti
         const b = BUILD[a.build];
         const sp = a.species, fem = a.sex === 'f';
         const ghost = sp === 'spettro', skel = sp === 'scheletro', rat = sp === 'ratto';
@@ -1758,7 +1764,7 @@ export class Character {
         this.root.add(this.tag);
     }
 
-    setLook(look) { this.build(this.app, look); }
+    setLook(look) { this.build(this.adult ?? this.app, look); }
     setAppearance(app, look) { this.build(app, look ?? this.look); }
 
     setTint(color) {
