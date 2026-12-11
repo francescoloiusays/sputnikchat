@@ -360,9 +360,11 @@ export const L2_CHAPTERS = [
 // dove finisce ciascun libro (il Libro III e il Libro IV continuano lo stesso stato)
 export const L2_END = 5;
 export const L3_END = L2_CHAPTERS.findIndex(C => C.book === 4);
-export const L4_END = L2_CHAPTERS.length;
-export const bookOf = (ch) => (ch < L2_END ? 2 : ch < L3_END ? 3 : 4);
-export const chapterNo = (ch) => (ch < L2_END ? ch : ch < L3_END ? ch - L2_END : ch - L3_END);
+const B5 = L2_CHAPTERS.findIndex(C => C.book === 5);
+export const L4_END = B5 < 0 ? L2_CHAPTERS.length : B5;
+export const L5_END = L2_CHAPTERS.length;
+export const bookOf = (ch) => (ch < L2_END ? 2 : ch < L3_END ? 3 : ch < L4_END ? 4 : 5);
+export const chapterNo = (ch) => (ch < L2_END ? ch : ch < L3_END ? ch - L2_END : ch < L4_END ? ch - L3_END : ch - L4_END);
 
 export function newL2() { return { ch: 0, i: 0, got: [], cnt: 0, ans: [] }; }
 // il vecchio formato (solo capitolo I: { s, cocci }) diventa quello nuovo

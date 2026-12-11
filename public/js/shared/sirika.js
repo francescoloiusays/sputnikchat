@@ -1,0 +1,121 @@
+// =====================================================================
+//  LIBRO V · SIRIKA – L'ISOLA DEL SOLE (client + server, senza Three.js)
+//  La stessa isola in un'altra epoca: ci si entra dalla cripta del
+//  cimitero, se ne esce dalla casetta del parco giochi. Qui stanno le
+//  regole che servono a tutti: le stanze del server, i confini, l'età
+//  del bambino, le parti del finale, chi c'è sul molo, la dedica.
+// =====================================================================
+import { L2_CHAPTERS, L4_END, L5_END } from './libro2.js';
+
+// copiati da world.js (WORLD), che importa Three.js: li controlla il test
+export const ISOLA = {
+    MAIN: { x: 0, z: 20, r: 74 },
+    ISLET: { x: 0, z: -104, r: 34 },
+    BRIDGE: { x: 0, z0: -33, z1: -79, w: 3.4 },
+    CEMETERY: { x: -33, z: 40 },
+};
+
+// --- I LUOGHI ---
+// davanti alla porta della cripta decorativa (rovine.js: dietro il recinto, la porta guarda il cimitero)
+export const CRIPTA = { x: -33, z: 32.3, r: 2.5 };
+// la casetta del parco giochi sta dove oggi c'è la cripta
+export const CASETTA = { x: -33, z: 33.8, r: 2.5 };
+// la chiesa intera, dove oggi c'è la cappella in rovina
+export const CHIESA = { x: 30, z: 52 };
+// la Città dei Sassi: case scavate nel pendio a est della piazza, verso le Terre Nuove
+export const SASSI = { x: 45, z: 25, r: 9 };
+export const CASA_LUX = { x: 47, z: 28, r: 3 };
+
+export const SIRIKA_PLACES = [
+    { x: 0, z: -104, ic: 'trophy', label: 'Anfiteatro' },
+    { x: -33, z: 40, ic: 'orb', label: 'Parco giochi' },
+    { x: CHIESA.x, z: CHIESA.z, ic: 'altar', label: 'Chiesa' },
+    { x: -21, z: 10, ic: 'scales', label: 'Negozietto' },
+    { x: 21, z: 10, ic: 'needle', label: 'Negozio' },
+    { x: 17, z: 36, ic: 'fuoco', label: 'Chiringuito' },
+    { x: 0, z: 14, ic: 'map', label: 'Piazza' },
+    { x: 0, z: 95, ic: 'wave', label: 'Molo' },
+    { x: SASSI.x, z: SASSI.z, ic: 'door', label: 'Città dei Sassi' },
+];
+
+// --- LE STANZE DEL SERVER ---
+// durante il libro Sirika è solo tua; finito il libro è di tutti quelli che l'hanno finito
+export const eraOfRoom = (room) => (typeof room === 'string' && (room === 'sirika' || room.startsWith('sirika:')) ? 'sirika' : 'oggi');
+export const sirikaRoom = (pid, finito) => (finito ? 'sirika' : 'sirika:' + pid);
+export const bookVDone = (p) => (p?.libro2?.ch ?? 0) >= L5_END && L5_END > L4_END;
+// al login: su Sirika solo chi ha finito il libro e l'ha scelta come casa; a metà libro sempre sull'isola di oggi
+export const homeRoom = (p) => (bookVDone(p) && p.epoca === 'sirika' ? 'sirika' : 'pub');
+
+// Sirika tranquilla: gli eventi permessi su Sirika. Tutto il resto si fa sull'isola di oggi.
+export const SIRIKA_OK = new Set([
+    'chat', 'mv', 'emote', 'hello', 'profile:get', 'profile:update', 'players:get', 'lb:get', 'collection:get', 'save:now',
+    'title:set', 'talent:add', 'talent:reset', 'equip', 'friend:request', 'friend:respond', 'friend:remove',
+    'fish:cast', 'fish:reel', 'l2:act', 'npc:talk', 'cook:start', 'cook:done',
+    'era:enter', 'era:leave', 'era:home', 'sirika:buy', 'disconnect',
+]);
+export const SIRIKA_NO = "Su Sirika no: questo si fa sull'isola di oggi.";
+
+// --- FIN DOVE SI VA ---
+// l'isola grande (fin dove si nuota), il ponte e l'isolotto; i colli verso le Terre Nuove e il Bosco finiscono nella nebbia
+const WALL_MSG = 'Più in là, da bambino, non ci andavi.';
+const X_MIN = -68, X_MAX = 66;
+function sirikaInside(x, z) {
+    const { MAIN, ISLET, BRIDGE } = ISOLA;
+    if (Math.hypot(x - ISLET.x, z - ISLET.z) < ISLET.r + 10) return true;
+    if (Math.abs(x - BRIDGE.x) < BRIDGE.w + 6 && z <= BRIDGE.z0 + 2 && z >= BRIDGE.z1 - 2) return true;
+    return x > X_MIN && x < X_MAX && Math.hypot(x - MAIN.x, z - MAIN.z) < MAIN.r + 14;
+}
+export function sirikaWall(x, z) {
+    if (sirikaInside(x, z)) return null;
+    const { MAIN } = ISOLA;
+    // si torna indietro lungo la linea verso il centro dell'isola, finché si è dentro (con un metro di margine)
+    const d = Math.hypot(x - MAIN.x, z - MAIN.z) || 1;
+    for (let t = 1; t <= d; t += 0.5) {
+        const k = 1 - t / d, px = MAIN.x + (x - MAIN.x) * k, pz = MAIN.z + (z - MAIN.z) * k;
+        const k2 = 1 - (t + 1) / d, qx = MAIN.x + (x - MAIN.x) * k2, qz = MAIN.z + (z - MAIN.z) * k2;
+        if (sirikaInside(px, pz) && sirikaInside(qx, qz)) return { x: qx, z: qz, msg: WALL_MSG };
+    }
+    return { x: MAIN.x, z: MAIN.z, msg: WALL_MSG };
+}
+
+// --- IL BAMBINO CHE CRESCE ---
+const AGES = [6, 9, 12, 15, 15];
+export function kidAge(st) {
+    const i = (st?.ch ?? 0) - L4_END;
+    if (i < 0) return 6;
+    return AGES[i] ?? 15;
+}
+const KID = {
+    6: { k: 0.62, top: '#e8c547', bottom: '#3a5a8a' },
+    9: { k: 0.72, top: '#d9534f', bottom: '#3a5a8a' },
+    12: { k: 0.82, top: '#4a90c2', bottom: '#2f3d52' },
+    15: { k: 0.93, top: '#f2efe6', bottom: '#2f3d52' },
+};
+// le tue fattezze, più piccole, con i vestiti di tutti i giorni (niente barba prima dei 15 anni)
+export function kidAppearance(app, age, top) {
+    const K = KID[age] || KID[15];
+    return {
+        ...app,
+        height: (app?.height ?? 1) * K.k,
+        topStyle: 'giacca', top: top || K.top, bottom: K.bottom, shoes: '#e8e4dc',
+        beard: age >= 15 ? (app?.beard === 'folta' ? 'pizzetto' : app?.beard ?? 'nessuna') : 'nessuna',
+    };
+}
+
+// --- IL FINALE ---
+// le tre scelte (capitoli V·2, V·3, V·4) decidono tre pezzi della partenza; una risposta mancante vale 0
+export function finaleOf(ans) {
+    const a = (i) => (ans?.[L4_END + i] === 1 ? 1 : 0);
+    return { bimbo: a(1), mano: a(2), parole: a(3) };
+}
+// chi c'è sul molo: i personaggi che hai incontrato nei libri (in ordine), più Rob se hai fatto il suo ramo
+export function metOnDock(p) {
+    const out = [];
+    const add = (id) => { if (id && id !== 'traghettatore' && id !== 'lux' && !out.includes(id)) out.push(id); };
+    if ((p?.rob?.ch ?? 0) >= 1) add('rob');
+    const upTo = Math.min(p?.libro2?.ch ?? 0, L4_END);
+    for (let i = 0; i < upTo; i++) for (const S of L2_CHAPTERS[i].steps) if (S.who && (S.k === 'talk' || S.k === 'give' || S.k === 'answer')) add(S.who);
+    return out.slice(0, 16);
+}
+
+export const SIRIKA_DEDICA = 'A Lucia. E a tutte le nonne che ci hanno chiesto se avevamo mangiato.';
