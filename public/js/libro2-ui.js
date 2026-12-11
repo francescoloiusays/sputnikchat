@@ -14,6 +14,7 @@ import { MATS } from './shared/catalog.js';
 import { h, toast } from './util.js';
 import { islandNight, minutesToIslandNight } from './shared/clock.js';
 import { iconSVG } from './icons.js';
+import { finaleOf, metOnDock, bookVDone, SIRIKA_DEDICA } from './shared/sirika.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const BOOK = { 2: ['II', 'Il Faro Spento'], 3: ['III', 'La Riva di Là'], 4: ['IV', 'Il Lab dei Ricordi'] };
@@ -158,12 +159,67 @@ function bookSection(st, b) {
 export function l2Book(app) {
     const st = stOf(app);
     if (!st || (st.ch === 0 && st.i === 0)) return null;
+    // Libro V finito: la partenza si rivede da qui, e da qui si sceglie dove svegliarsi
+    const home = bookVDone(app.me) ? h('div', { class: 'bk-casa', style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px' },
+        h('button', { class: 'btn btn-sm', html: iconSVG('wave'), onclick: () => { app.panels.close(); playPartenza(app, { replay: true }); } }, 'Rivedi la partenza'),
+        h('span', { style: 'opacity:.8;margin-left:6px' }, 'Ti svegli:'),
+        ...[['oggi', "sull'isola col castello"], ['sirika', 'su Sirika']].map(([e, label]) => h('button', {
+            class: 'btn btn-sm' + ((app.me.epoca === 'sirika' ? 'sirika' : 'oggi') === e ? ' on' : ''), disabled: (app.me.epoca === 'sirika' ? 'sirika' : 'oggi') === e,
+            onclick: async () => { if (await setHome(app, e)) app.panels.refresh?.(['libro']); },
+        }, label))) : null;
     // Libro V: la chiesa vista la prima volta su Sirika si rivede da qui (solo su Sirika: la chiesa c'è solo lì)
     const rivedi = st.chiesa ? h('button', {
         class: 'btn btn-sm', html: iconSVG('altar'),
         onclick: () => { if (app.world?.era !== 'sirika') return toast('La chiesa si rivede su Sirika.', { icon: 'altar' }); app.panels.close(); app.playChiesa({ replay: true }); },
     }, 'Rivedi la chiesa') : null;
-    return h('div', { class: 'bk-l2' }, rivedi, bookSection(st, 2), bookSection(st, 3), bookSection(st, 4));
+    return h('div', { class: 'bk-l2' }, home, rivedi, bookSection(st, 2), bookSection(st, 3), bookSection(st, 4));
+}
+
+// --- LIBRO V: la partenza, la dedica, «Dove vuoi svegliarti?» ---
+// la scena (partenza.js), poi il cartoncino nero; la prima volta anche la domanda. Dal libro: tutto, senza domanda
+export function playPartenza(app, { replay = false } = {}) {
+    const me = app.me;
+    if (!me) return false;
+    return app.playPartenza({ replay, finale: finaleOf(me.libro2?.ans), met: metOnDock(me), onEnd: () => fineLibroV(app, { ask: !replay }) });
+}
+// dove ci si sveglia: sull'isola col castello ('oggi') o su Sirika; il server cambia la stanza
+async function setHome(app, epoca) {
+    const r = await app.net.request('era:home', { epoca });
+    if (!r?.ok) { toast(r?.msg || 'Non ora', { kind: 'bad' }); return false; }
+    app.me.epoca = r.epoca;
+    toast(r.epoca === 'sirika' ? 'Ti sveglierai su Sirika.' : "Ti sveglierai sull'isola col castello.", { kind: 'ok', icon: 'moon', duration: 4500 });
+    return true;
+}
+async function fineLibroV(app, { ask }) {
+    const p = h('p', {}), black = h('div', { class: 'cs-black on', style: 'transition:opacity 1.2s' }, p);
+    const el = h('div', { style: 'position:fixed;inset:0;z-index:310' }, black);
+    document.body.append(el);
+    let hurry = false;
+    const on = () => { hurry = true; };
+    el.addEventListener('click', on);
+    const wait = (s) => new Promise(res => { const t0 = performance.now(); const tick = () => (hurry || performance.now() - t0 > s * 1000 ? res() : setTimeout(tick, 50)); tick(); });
+    const card = async (txt, s) => { hurry = false; p.textContent = txt; await wait(s); };
+    await card('Fine del Libro V', 3.5);
+    await card(SIRIKA_DEDICA, 7);
+    await card('— sirikA · Il villaggio nella nebbia —', 3);
+    el.removeEventListener('click', on);
+    if (ask) {
+        p.textContent = '';
+        await new Promise(res => {
+            const pick = async (epoca, btn) => { btn.disabled = true; if (await setHome(app, epoca)) res(); else btn.disabled = false; };
+            const box = h('div', { class: 'casa-ask', style: 'position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#efe4d0;padding:0 24px' },
+                h('div', {},
+                    h('p', { style: 'font-family:var(--display);font-style:italic;font-size:clamp(24px,3.6vw,36px);margin:0 0 8px' }, 'Dove vuoi svegliarti?'),
+                    h('p', { style: 'opacity:.75;margin:0 0 22px' }, 'Puoi cambiare idea quando vuoi, dal libro.'),
+                    h('div', { style: 'display:flex;gap:14px;justify-content:center;flex-wrap:wrap' },
+                        h('button', { class: 'btn', onclick: (e) => pick('oggi', e.currentTarget) }, "Sull'isola col castello"),
+                        h('button', { class: 'btn', onclick: (e) => pick('sirika', e.currentTarget) }, 'Su Sirika'))));
+            black.append(box);
+        });
+    }
+    black.style.opacity = '0';
+    await new Promise(res => setTimeout(res, 1250));
+    el.remove();
 }
 
 // --- la porta del faro ---
@@ -323,6 +379,8 @@ export class L2World {
         if (k === 'terra') this.app.audio.play('dig');
         const r = await act(this.app, 'find', { k });
         if (!r) return;
+        // in fondo al molo di Sirika, a libro finito: la partenza
+        if (k === 'partenza' && bookVDone({ libro2: r.libro2 })) { setTimeout(() => playPartenza(this.app), 1200); return; }
         // ancora qualcosa da trovare in questo passo: conta; altrimenti il passo è chiuso e ne parla celebrate()
         const P = L2_SPOTS[k], S = l2Step(r.libro2);
         const still = S?.k === 'find' && S.spots.includes(k);

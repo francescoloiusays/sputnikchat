@@ -79,3 +79,10 @@ test('entrare nella cripta fa avanzare il libro anche sullo schermo', () => {
     const e = block("on('era:enter'", "on('era:leave'");
     assert.match(e, /if \(adv\) me\.socket\.emit\('l2:step'/);
 });
+
+test('il profilo privato dice dove ti svegli e la maglietta di Sirika (il libro e il bambino li leggono dopo un ricaricamento)', () => {
+    const s = fs.readFileSync('server.js', 'utf8');
+    const v = s.slice(s.indexOf('function privateView'), s.indexOf('function sendMe'));
+    assert.match(v, /epoca: p\.epoca === 'sirika' \? 'sirika' : 'oggi'/);
+    assert.match(v, /sirikaTop: p\.sirikaTop \|\| null/);
+});

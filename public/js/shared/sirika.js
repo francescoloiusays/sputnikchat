@@ -160,6 +160,40 @@ export const CHIESA_SUBS = [
     [56, 60.5, null, "Poi la porta si apriva, e fuori c'era il sole."],
 ];
 
+// --- LA PARTENZA (partenza.js: il prologo al contrario) ---
+// i tre pezzi che cambiano con le scelte (finaleOf): 0 / 1
+export const FINALE_TXT = {
+    // capitolo V·2: che cosa fa il bambino che eri, sul molo
+    bimbo: [
+        "Il bambino che eri teneva la mano della nonna, e con l'altra salutava. Piano, come si saluta chi torna.",
+        'Il bambino che eri lasciò la mano della nonna e corse fino in fondo al molo. Lì si fermò, e salutò con tutte e due le braccia.',
+    ],
+    // capitolo V·3: che cosa hai in mano, sulla barca
+    mano: [
+        "In mano avevi il biglietto dello spettacolo d'estate, piegato in quattro. C'era scritto il tuo nome, in alto, per primo.",
+        "In mano avevi il pallone di Nico. Te l'aveva lanciato dal molo all'ultimo momento: «Così torni a ridarmelo».",
+    ],
+    // capitolo V·4: le ultime parole di Lux, dal molo
+    parole: [
+        "Hai mangiato? Mangia, sulla barca. E torna quando vuoi: la porta adesso la sai aprire.",
+        "Lo so che aspettavi me. E sono venuta io, come sempre. C'è il pane, nella tasca. Hai mangiato?",
+    ],
+};
+// [inizio, fine, chi parla, battuta]; una battuta 'bimbo' | 'mano' | 'parole' è il pezzo di FINALE_TXT scelto
+export const PARTENZA_LEN = 60;
+export const PARTENZA_SUBS = [
+    [1.5, 6.5, null, 'Il Molo era lo stesso. La barca anche. Ma stavolta eri tu, a partire.'],
+    [8, 13, null, 'mano'],
+    [14.5, 18.5, 'traghettatore', 'Siediti. Stavolta la strada la conosci.'],
+    [20, 25, null, "Sul molo c'erano tutti: quelli che avevi incontrato, uno per uno."],
+    [26.5, 32, null, 'bimbo'],
+    [33.5, 39, 'nonna', 'parole'],
+    [41, 45.5, 'traghettatore', 'Adesso puoi parlare. La nebbia non si offende più.'],
+    [47, 52, null, 'Il bambino che eri restò sul molo. E venne anche con te.'],
+    [53.5, 57.5, null, 'Sirika restò nella luce. Tu entrasti nella nebbia.'],
+];
+export const partenzaLine = (t, f) => (FINALE_TXT[t] ? FINALE_TXT[t][f?.[t] ? 1 : 0] : t);
+
 export const SIRIKA_DEDICA = 'A Lucia. E a tutte le nonne che ci hanno chiesto se avevamo mangiato.';
 
 // la signora dice il suo nome nel primo passo del capitolo V·5: da lì in poi è Nonna Lux

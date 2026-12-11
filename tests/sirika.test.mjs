@@ -120,3 +120,41 @@ test('il proprio personaggio: su Sirika è il bambino, cresce a ogni capitolo, t
     assert.match(m, /W\.collide\(next, 0\.35, P\.pos\.y, this\.myChar\?\.topY \|\| 1\.8\)/);
     assert.match(fs.readFileSync('public/js/libro2-ui.js', 'utf8'), /app\.refreshKid\?\.\(\);/);
 });
+
+test('la partenza: sottotitoli in ordine, i tre pezzi del finale hanno due varianti, il libro mostra la dedica e chiede dove svegliarsi', async () => {
+    const S = await import('../public/js/shared/sirika.js');
+    const { PARTENZA_SUBS, PARTENZA_LEN, FINALE_TXT } = S;
+    let prev = 0;
+    for (const [a, b, who, text] of PARTENZA_SUBS) {
+        assert.ok(a >= prev && b > a, `in ordine e senza sovrapposizioni: ${text}`);
+        assert.ok(who === null || who === 'nonna' || who === 'traghettatore');
+        prev = b;
+    }
+    assert.ok(prev < PARTENZA_LEN);
+    for (const k of ['bimbo', 'mano', 'parole']) {
+        assert.equal(FINALE_TXT[k].length, 2, k);
+        for (const t of FINALE_TXT[k]) assert.ok(typeof t === 'string' && t.length > 10);
+        assert.ok(PARTENZA_SUBS.some(([, , , t]) => t === k), `il pezzo ${k} entra nei sottotitoli`);
+    }
+    // ogni combinazione dà sottotitoli veri (anche con le risposte mancanti)
+    for (const ans of [{}, null, { [L4_END + 1]: 1, [L4_END + 2]: 1, [L4_END + 3]: 1 }]) {
+        const f = S.finaleOf(ans);
+        if (ans?.[L4_END + 1]) assert.deepEqual(f, { bimbo: 1, mano: 1, parole: 1 });
+        for (const [, , , t] of PARTENZA_SUBS) assert.ok(S.partenzaLine(t, f).length > 5);
+    }
+    const fs = await import('fs');
+    const ui = fs.readFileSync('public/js/libro2-ui.js', 'utf8');
+    assert.match(ui, /SIRIKA_DEDICA/);
+    assert.match(ui, /Dove vuoi svegliarti\?/);
+    assert.match(ui, /net\.request\('era:home', \{ epoca/);
+    assert.match(ui, /Rivedi la partenza/);
+    assert.match(ui, /k === 'partenza'/);
+    const pr = fs.readFileSync('public/js/prologue.js', 'utf8');
+    assert.match(pr, /export function makeHull/);
+    assert.match(pr, /export function buildBoat/);
+    const pa = fs.readFileSync('public/js/partenza.js', 'utf8');
+    assert.match(pa, /export class Partenza/);
+    assert.match(pa, /constructor\(app, \{ replay = false, finale, met = \[\], onEnd \} = \{\}\)/);
+    assert.match(pa, /kid: 6/);
+    assert.match(pa, /buildBoat/);
+});

@@ -52,6 +52,7 @@ import { RobWorld } from './rob-ui.js';
 import { Erranti } from './erranti.js';
 import { Epoca } from './epoca.js';
 import { ChiesaScena } from './chiesa-scena.js';
+import { Partenza } from './partenza.js';
 import { SIRIKA_PLACES, kidAge } from './shared/sirika.js';
 import { Genti, genteDone } from './genti-ui.js';
 
@@ -415,14 +416,23 @@ class Game {
     }
     // la chiesa com'era (rivista dal libro: replay). Alla fine si è davanti alla porta della chiesa
     playChiesa({ replay = false } = {}) {
-        if (this.scena || this.prologue || this.world?.era !== 'sirika' || (this.mode !== 'world' && this.mode !== 'cutscene')) return false;
+        if (this.world?.era !== 'sirika') return false;
+        return this.playScene((end) => new ChiesaScena(this, { replay, onEnd: end }));
+    }
+    // la partenza (Libro V): opts = { replay, finale, met, onEnd }; onEnd può essere asincrono (la dedica, la domanda)
+    playPartenza(opts = {}) {
+        return this.playScene((end) => new Partenza(this, { ...opts, onEnd: async () => { try { await opts.onEnd?.(); } finally { end(); } } }));
+    }
+    // una scena girata nel gioco (chiesa, partenza): niente interfaccia, il ciclo chiama scena.update(dt)
+    playScene(make) {
+        if (this.scena || this.prologue || (this.mode !== 'world' && this.mode !== 'cutscene')) return false;
         this.panels.close();
         document.exitPointerLock?.();
         $('#hud').classList.add('hidden');
         $('#mobile-controls')?.classList.add('hidden');
         $('#click-to-play').classList.add('hidden');
         this.mode = 'cutscene';
-        this.scena = new ChiesaScena(this, { replay, onEnd: () => { this.scena = null; this.showHud(); } });
+        this.scena = make(() => { this.scena = null; this.showHud(); });
         return true;
     }
     // l'approdo rivisto dal libro: alla fine si torna dov'eri

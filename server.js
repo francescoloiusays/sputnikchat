@@ -390,7 +390,7 @@ function privateView(p) {
         cantoLeft: Math.max(0, CANTO.daily - (dayc(p).canto || 0)), cantoBest: p.cantoBest || 0, wishedToday: p.wishDay === d,
         fountainUntil: p.fountain?.until || 0, tollToday: p.tollDay === d, ondaToday: p.ondaDay === d,
         veglia: p.veglia || null, kingWeek: p.kingWeek || null, watched: Object.keys(p.watched || {}), account: p.account?.user || null,
-        story: storyOf(p), libro2: p.libro2 || newL2(), dispensa: p.dispensa || {}, paneTobia: !!p.paneTobia, paneLeft: Math.max(0, 2 - (dayc(p).pane || 0)),
+        story: storyOf(p), libro2: p.libro2 || newL2(), epoca: p.epoca === 'sirika' ? 'sirika' : 'oggi', sirikaTop: p.sirikaTop || null, dispensa: p.dispensa || {}, paneTobia: !!p.paneTobia, paneLeft: Math.max(0, 2 - (dayc(p).pane || 0)),
         ricette: p.ricette || [], ricetteStelle: p.ricetteStelle || {}, food: p.food && p.food.until > Date.now() ? p.food : null, cookLeft: Math.max(0, COOK.daily - (dayc(p).cook || 0)),
         friends: p.friends.map(id => { const F = byPid(id); return { id, name: F?.name || '???', online: sidByPid.has(id), casa: !!F?.casa }; }),
         requests: p.requests.map(id => ({ id, name: byPid(id)?.name || '???' })),

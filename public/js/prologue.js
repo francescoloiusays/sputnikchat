@@ -53,7 +53,7 @@ function plankTexture() {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
 }
-function makeHull(L = 4.6, W = 0.78, D = 0.62) {
+export function makeHull(L = 4.6, W = 0.78, D = 0.62) {
     const N = 28, M = 12, pos = [], uv = [], idx = [];
     for (let i = 0; i <= N; i++) {
         const t = i / N, s = Math.sin(Math.PI * t);
@@ -76,7 +76,7 @@ function makeHull(L = 4.6, W = 0.78, D = 0.62) {
     g.setIndex(idx); g.computeVertexNormals();
     return { g, L, W, top: (t) => 0.42 + 0.22 * Math.pow(2 * t - 1, 4), width: (t) => W * Math.pow(Math.sin(Math.PI * t), 0.55) + 0.02 };
 }
-function buildBoat(glowTex) {
+export function buildBoat(glowTex) {
     const boat = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ map: plankTexture(), roughness: 0.85, side: THREE.DoubleSide });
     const dark = new THREE.MeshStandardMaterial({ color: '#2a1c12', roughness: 0.9 });
