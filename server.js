@@ -26,7 +26,8 @@ import {
 import { INSULTS, TOLL_START, TOLL_LINES, NPCS, ONDA_Q, ONDA_PLOT, TABLETS, MISSIONS, PHONE_LINES, QUADRI } from './public/js/shared/lore.js';
 import { createDuel, stepDuel, snapshotDuel, FIGHT, HELD_MASK } from './public/js/shared/fight.js';
 import { STORY, STORY_END, STORY_SPOTS, WAYS, newStory, chapterReady, nomeVero } from './public/js/shared/story.js';
-import { L2_CHAPTERS, L2_SPOTS, newL2, fixL2, l2Step } from './public/js/shared/libro2.js';
+import { L2_CHAPTERS, L2_SPOTS, newL2, fixL2, l2Step, L4_END } from './public/js/shared/libro2.js';
+import { eraOfRoom, sirikaRoom, homeRoom, bookVDone, SIRIKA_OK, SIRIKA_NO, CRIPTA, CASETTA, CASA_LUX, CHIESA, kidAge, SIRIKA_SHOP } from './public/js/shared/sirika.js';
 import { PETS, PET_LEVEL, PET_MAX_LV, PET_ADOPT, PET_MAX_ENCH, PET_ENCH, PET_ENCH_LV, TRAIN, petXpToNext, petMaxHealth, petWear, petDuel, petFish, petTired, healCost, newPet } from './public/js/shared/pet.js';
 import { ERRANTI, erranteAt } from './public/js/shared/erranti.js';
 import { gente, genteAt, premio, bottinoOggetto, GENTI_PER_DAY, GENTI_FIGHT_DAILY } from './public/js/shared/genti.js';
@@ -135,6 +136,7 @@ function migrate(p) {
     if (!p.libro2 || p.libro2.ch == null) { p.libro2 = fixL2(p.libro2); changed = true; }
     if (!p.dispensa) { p.dispensa = {}; changed = true; }   // Libro IV: la dispensa di Nonna Lux
     if (p.rod == null) { p.rod = 0; changed = true; }
+    if (!p.epoca) { p.epoca = 'oggi'; changed = true; }   // Libro V: l'isola di casa (p.casa è la Casa del Cantiere)
     // rimborsi una tantum: ognuno arriva una volta sola, a chi c'era già quando è successo il guaio
     for (const R of REFUNDS) {
         if ((p.refunds ||= []).includes(R.id)) continue;
@@ -341,7 +343,9 @@ function newProfile(d) {
 }
 
 // Aspetto: capi indossati, arma (con incantamento e infusione), seme per i colori della scia, aura dei vestiti a +10
-function look(p) {
+function look(p, room) {
+    // Libro V: su Sirika sei un bambino, coi vestiti di tutti i giorni (niente equipaggiamento)
+    if (eraOfRoom(room) === 'sirika') return { kid: kidAge(p.libro2), top: p.sirikaTop || null, el: p.card?.element };
     const o = {};
     for (const [slot, u] of Object.entries(p.equipment || {})) {
         const it = p.inventory.find(i => i.uid === u);
@@ -357,7 +361,7 @@ const gearPlusOf = p => ['head', 'face', 'cape', 'torso'].reduce((s, k) => s + p
 function publicPlayer(S) {
     const p = S.p;
     return {
-        id: p.id, name: p.name, appearance: p.appearance, look: look(p), element: p.card.element,
+        id: p.id, name: p.name, appearance: p.appearance, look: look(p, S.room), element: p.card.element,
         rating: p.rating, wins: p.wins, losses: p.losses, level: levelOf(p), title: titleName(p), league: leagueOf(p.rating),
         pos: S.pos, duel: !!S.duelId, pet: petPub(p),
     };
@@ -509,6 +513,7 @@ function sysChat(room, text) { io.to(room).emit('chat', { id: null, name: '⚜',
 
 function roomName(room) {
     if (room === 'pub') return 'Isola Fantasma';
+    if (eraOfRoom(room) === 'sirika') return "Sirika – l'isola del sole";
     const s = sessions.get(room);
     return s ? `Sessione privata di ${s.ownerName}` : 'Sessione privata';
 }
@@ -522,7 +527,7 @@ function joinRoom(S, room) {
     S.room = room;
     S.socket.join(room);
     const players = [...online.values()].filter(o => o.room === room && o !== S).map(publicPlayer);
-    S.socket.emit('room:state', { room, name: roomName(room), private: room !== 'pub', players, duels: listDuels(room) });
+    S.socket.emit('room:state', { room, era: eraOfRoom(room), name: roomName(room), private: room !== 'pub' && eraOfRoom(room) !== 'sirika', players, duels: listDuels(room) });
     S.socket.to(room).emit('player:join', publicPlayer(S));
     onlineNews();
 }
@@ -960,6 +965,8 @@ io.on('connection', (socket) => {
     const on = (ev, fn) => socket.on(ev, (d, ack) => {
         const reply = typeof ack === 'function' ? ack : () => {};
         if (!me && !PRE.has(ev)) return reply({ ok: false, msg: 'Non autenticato' });
+        // Libro V · Sirika tranquilla: là si fa solo quello che c'è nell'elenco
+        if (me && eraOfRoom(me.room) === 'sirika' && !SIRIKA_OK.has(ev)) return reply({ ok: false, msg: SIRIKA_NO });
         const oops = e => { console.error(`[${ev}]`, e); reply({ ok: false, msg: 'Errore del server' }); };
         try { const r = fn(d || {}, reply); if (r?.catch) r.catch(oops); } catch (e) { oops(e); }
     });
@@ -1026,7 +1033,7 @@ io.on('connection', (socket) => {
         if (refundNote) { delete p.refundNote; save(p); setTimeout(() => notify(me, refundNote, 'coin'), 4000); }
         reply({ ok: true, token: p.token, profile: privateView(p), daily, dailyXp: daily ? XP.DAILY : 0, created, dropped, seasonMsg,
             restored, saveBad: !!d.save && !kept, save: saveTicket(p), now: Date.now() });
-        joinRoom(me, 'pub');
+        joinRoom(me, homeRoom(p));   // Libro V: chi ha scelto Sirika come casa si sveglia là
         for (const fid of p.friends) { const F = sessionOf(fid); if (F) F.socket.emit('friend:status', { id: p.id, name: p.name, online: true }); }
         console.log(`+ ${p.name} (${p.id}) — online: ${online.size}`);
         onlineNews();
@@ -1119,7 +1126,7 @@ io.on('connection', (socket) => {
         if (d.card) dropped = setCard(p, d.card);
         if (isCardImage(d.cardImage)) p.cardImage = d.cardImage;
         save(p); lbCache = null;
-        socket.to(me.room).emit('player:look', { id: p.id, name: p.name, appearance: p.appearance, look: look(p), element: p.card.element });
+        socket.to(me.room).emit('player:look', { id: p.id, name: p.name, appearance: p.appearance, look: look(p, me.room), element: p.card.element });
         reply({ ok: true, profile: privateView(p), dropped, grade: p.grade });
     });
 
@@ -1214,7 +1221,7 @@ io.on('connection', (socket) => {
             me.p.equipment[slot] = it.uid;
         }
         save(me.p); sendMe(me);
-        io.to(me.room).emit('player:look', { id: me.p.id, name: me.p.name, appearance: me.p.appearance, look: look(me.p), element: me.p.card.element });
+        io.to(me.room).emit('player:look', { id: me.p.id, name: me.p.name, appearance: me.p.appearance, look: look(me.p, me.room), element: me.p.card.element });
         reply({ ok: true });
     });
     on('item:scrap', (d, reply) => {
@@ -1288,7 +1295,7 @@ io.on('connection', (socket) => {
         return true;
     };
     const lookChanged = (uid) => {
-        if (Object.values(me.p.equipment || {}).includes(uid)) io.to(me.room).emit('player:look', { id: me.p.id, name: me.p.name, appearance: me.p.appearance, look: look(me.p), element: me.p.card.element });
+        if (Object.values(me.p.equipment || {}).includes(uid)) io.to(me.room).emit('player:look', { id: me.p.id, name: me.p.name, appearance: me.p.appearance, look: look(me.p, me.room), element: me.p.card.element });
     };
     const trialDone = (p, g) => !g.trial || (g.trial.kind === 'wins' ? (p.cardWins || 0) >= g.trial.n : g.trial.kind === 'fish' ? !!p.fishLog?.[g.trial.fish]?.n : g.trial.kind === 'league' ? (p.peakLeague || 0) >= g.trial.n : false);
     // Risveglio della carta: Filigrana, Aurora, Incisa
@@ -1432,12 +1439,16 @@ io.on('connection', (socket) => {
     }
     // --- LA CUCINA DI NONNA LUX: il gioco ai fornelli (la prima volta, o quando lo chiede il libro) ---
     const atLux = () => nearNpcId('lux', 6) && inInn(me.pos[0], me.pos[2]);
+    const atStove = (dish) => (dish === 'pane_lontano'
+        ? eraOfRoom(me.room) === 'sirika' && Math.hypot(me.pos[0] - CASA_LUX.x, me.pos[2] - CASA_LUX.z) <= CASA_LUX.r + 4
+        : eraOfRoom(me.room) === 'oggi' && atLux());
+    const stoveMsg = (dish) => (dish === 'pane_lontano' ? 'Il pane di lontano lontano si fa nella casa della Città dei Sassi, su Sirika' : 'Si cucina da Nonna Lux, al Tofu della Nebbia');
     const storyDish = (p) => { const S = l2Step(l2Of(p)); return S?.k === 'cook' ? S.dish : null; };
     on('cook:start', (d, reply) => {
         const p = me.p, dish = String(d.dish), R = RICETTE[dish];
         if (!R) return fail(reply, 'Questa ricetta non esiste');
         if (me.duelId) return fail(reply, 'Non durante un duello');
-        if (!atLux()) return fail(reply, 'Si cucina da Nonna Lux, al Tofu della Nebbia');
+        if (!atStove(dish)) return fail(reply, stoveMsg(dish));
         const gate = cookGate({ dish, storyDish: storyDish(p), learned: p.ricette || [], used: dayc(p).cook || 0 });
         if (gate.err) return fail(reply, gate.err);
         const miss = hasIngr(p, R.need);
@@ -1450,7 +1461,7 @@ io.on('connection', (socket) => {
         if (!C || C.id !== d.id) return fail(reply, 'Il fuoco si è spento');
         me.cooking = null;
         if (Date.now() - C.at < COOK.minMs) return fail(reply, 'Troppo in fretta: Lux scuote la testa');
-        if (me.duelId || !atLux()) return fail(reply, 'Il fuoco si è spento: sei andat' + (p.appearance?.sex === 'f' ? 'a' : 'o') + ' via dai fornelli');
+        if (me.duelId || !atStove(C.dish)) return fail(reply, 'Il fuoco si è spento: sei andat' + (p.appearance?.sex === 'f' ? 'a' : 'o') + ' via dai fornelli');
         const gate = cookGate({ dish: C.dish, storyDish: storyDish(p), learned: p.ricette || [], used: dayc(p).cook || 0 });
         if (gate.err) return fail(reply, gate.err);
         const R = RICETTE[C.dish], miss = hasIngr(p, R.need);
@@ -2283,11 +2294,12 @@ io.on('connection', (socket) => {
     on('npc:talk', (d, reply) => {
         const id = String(d.id), N = NPCS[id];
         if (!N) return fail(reply, 'Non c\'è nessuno qui');
+        if ((N.era || 'oggi') !== eraOfRoom(me.room)) return fail(reply, 'Non è qui: è in un altro tempo');
         if (!near(N.x, N.z, 5)) return fail(reply, 'Troppo lontano');
         const p = me.p, first = !p.npcs.includes(id);
         let learned = null, xp = 0;
         if (first) {
-            p.npcs.push(id); xp = grantXp(p, 10);
+            p.npcs.push(id); xp = N.era === 'sirika' ? 0 : grantXp(p, 10);
             if (N.teach != null && !p.comebacks.includes(N.teach)) { p.comebacks.push(N.teach); learned = N.teach; }
             save(p); sendMe(me);
         }
@@ -2437,6 +2449,11 @@ io.on('connection', (socket) => {
         const p = me.p, st = l2Of(p), C = L2_CHAPTERS[st.ch], S = l2Step(st), a = String(d.a), out = {};
         if (!S) return fail(reply, 'Il libro è finito, per ora: le pagine dopo sono ancora bianche');
         if (a !== S.k) return fail(reply, 'Non adesso');
+        // Libro V: ogni personaggio e ogni posto sta nel suo tempo
+        const era = eraOfRoom(me.room), eraOf = (o) => o?.era || 'oggi', ALTROVE = 'Non è qui: è in un altro tempo';
+        if (era === 'sirika' && st.ch < L4_END) return fail(reply, SIRIKA_NO);
+        if (S.who && NPCS[S.who] && eraOf(NPCS[S.who]) !== era) return fail(reply, ALTROVE);
+        if (a === 'find' && L2_SPOTS[String(d.k)] && eraOf(L2_SPOTS[String(d.k)]) !== era) return fail(reply, ALTROVE);
         if (st.i === 0 && levelOf(p) < C.lv) return fail(reply, `Questo capitolo si apre dal livello ${C.lv}`);
         const nearNpc = (id) => !!NPCS[id] && near(NPCS[id].x, NPCS[id].z, 6);
         const spotErr = (k) => {
@@ -2480,6 +2497,54 @@ io.on('connection', (socket) => {
         } else return fail(reply, "Non c'è niente qui");
         save(p); sendMe(me);
         reply({ ok: true, libro2: st, ...out });
+    });
+
+    // --- LIBRO V · SIRIKA: la cripta, la casetta del parco, l'isola di casa, il listino ---
+    on('era:enter', (d, reply) => {
+        const p = me.p, st = l2Of(p);
+        if (eraOfRoom(me.room) === 'sirika') return fail(reply, 'Sei già su Sirika');
+        if (me.duelId) return fail(reply, 'Non durante un duello');
+        if (me.room !== 'pub') return fail(reply, 'Esci prima dalla sessione privata');
+        if (st.ch < L4_END) return fail(reply, 'La porta della cripta non si apre');
+        if (!near(CRIPTA.x, CRIPTA.z, CRIPTA.r + 1.5)) return fail(reply, 'Troppo lontano');
+        const out = {}, S = l2Step(st);
+        if (S?.k === 'find' && S.spots.includes('cripta')) l2Advance(p, out);   // capitolo V·1: entrare è il passo
+        const first = !st.chiesa;
+        st.chiesa = true;
+        joinRoom(me, sirikaRoom(p.id, bookVDone(p)));
+        me.pos = [CHIESA.x, me.pos[1], CHIESA.z];
+        save(p); sendMe(me);
+        reply({ ok: true, first, libro2: st, ...out });
+    });
+    on('era:leave', (d, reply) => {
+        if (eraOfRoom(me.room) !== 'sirika') return fail(reply, "Sei già sull'isola di oggi");
+        if (!near(CASETTA.x, CASETTA.z, CASETTA.r + 1.5)) return fail(reply, 'Troppo lontano');
+        joinRoom(me, 'pub');
+        me.pos = [CRIPTA.x, me.pos[1], CRIPTA.z];
+        reply({ ok: true, at: CRIPTA });
+    });
+    on('era:home', (d, reply) => {
+        const p = me.p;
+        if (!bookVDone(p)) return fail(reply, 'Prima finisci il Libro V');
+        p.epoca = d.epoca === 'sirika' ? 'sirika' : 'oggi';
+        save(p); sendMe(me);
+        const want = homeRoom(p);
+        if (!me.duelId && (me.room === 'pub' || eraOfRoom(me.room) === 'sirika') && me.room !== want) joinRoom(me, want);
+        reply({ ok: true, epoca: p.epoca });
+    });
+    on('sirika:buy', (d, reply) => {
+        const p = me.p, id = String(d.id), it = SIRIKA_SHOP[id];
+        if (!it) return fail(reply, "Questo non ce l'hanno");
+        if (eraOfRoom(me.room) !== 'sirika') return fail(reply, 'Si compra su Sirika');
+        if (!it.who.some(w => nearNpcId(w, 6))) return fail(reply, 'Troppo lontano');
+        if ((p.coins || 0) < it.price) return fail(reply, `Servono ${it.price} Sputnik Coin`);
+        p.coins -= it.price;
+        if (it.top) {
+            p.sirikaTop = it.top;
+            io.to(me.room).emit('player:look', { id: p.id, name: p.name, appearance: p.appearance, look: look(p, me.room), element: p.card.element });
+        }
+        save(p); sendMe(me);
+        reply({ ok: true, id, msg: it.msg, coins: p.coins });
     });
 
     // --- CASTONI E PAROLE DI RUNA (Mastro Brace) ---

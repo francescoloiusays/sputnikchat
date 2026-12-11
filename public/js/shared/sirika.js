@@ -122,3 +122,12 @@ export const SIRIKA_DEDICA = 'A Lucia. E a tutte le nonne che ci hanno chiesto s
 
 // la signora dice il suo nome nel primo passo del capitolo V·5: da lì in poi è Nonna Lux
 export const nonnaName = (st) => ((st?.ch ?? 0) > L4_END + 4 || ((st?.ch ?? 0) === L4_END + 4 && (st?.i ?? 0) >= 1) ? 'Nonna Lux' : 'La signora');
+
+// --- IL LISTINO DI SIRIKA: poche cose, solo là (Teresa al negozio, Peppe al chiringuito) ---
+export const SIRIKA_SHOP = {
+    gelato: { name: 'Un gelato', price: 15, who: ['barista'], msg: 'Fragola e limone. Ti cola sulla mano prima che tu riesca a finirlo.' },
+    granita: { name: 'Una granita', price: 20, who: ['barista'], msg: 'Di mandorla. Ti si gela la testa, come diceva lei.' },
+    maglietta_rossa: { name: 'Maglietta rossa', price: 60, top: '#c8403a', who: ['negoziante'], msg: 'Teresa te la piega in quattro e ci mette sopra una caramella.' },
+    maglietta_azzurra: { name: 'Maglietta azzurra', price: 60, top: '#4a90c2', who: ['negoziante'], msg: 'Azzurra come il mare sotto il molo.' },
+    maglietta_gialla: { name: 'Maglietta gialla', price: 60, top: '#e8c547', who: ['negoziante'], msg: 'Gialla come il sole di Sirika. Si vede da lontano: così la signora ti trova.' },
+};
