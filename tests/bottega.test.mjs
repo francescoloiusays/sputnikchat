@@ -37,7 +37,7 @@ test('Forgia HD e Sartoria HD si registrano con near, dalla porta, solo con molo
     const block = src.slice(start, src.indexOf('\n    }\n', start));
     assert.match(block, /for \(const \[id, D\] of Object\.entries\(DOORS\)\)/);
     assert.match(block, /stream\.region\(SHOP_HD\[id\], \{ x: D\.x, z: D\.z \}, 0,/);
-    assert.match(block, /\{ near: 25 \}/);
+    assert.match(block, /\{ near: 25, era: 'oggi' \}/);
     assert.match(block, /buildBottega\(app, tier, id\)/);
     assert.equal(src.split('buildBottega(').length - 1, 1);
     assert.match(src, /SHOP_HD = \{ forgia: 'Forgia HD', sartoria: 'Sartoria HD' \}/);

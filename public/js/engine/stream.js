@@ -246,6 +246,7 @@ export class Streamer {
         this.buckets = new Map();
         this.list = [];
         this.regions = [];
+        this.era = 'oggi';         // Libro V: l'epoca dell'isola ('oggi' | 'sirika')
         this.pool = new LightPool(this.scene, alta ? 14 : 6);
         this.stats = { visible: 0, total: 0 };
         // risoluzione dinamica
@@ -271,6 +272,7 @@ export class Streamer {
                 if (!o.boundingSphere) o.computeBoundingSphere();
                 if (o.boundingSphere.radius > 40) {
                     const parts = splitInstanced(o);
+                    o.userData.splitInto = parts;   // chi teneva l'originale (world.oggi) trova i pezzi
                     scene.remove(o);
                     for (const p of parts) { scene.add(p); this.place(p); }
                     continue;
@@ -331,13 +333,21 @@ export class Streamer {
     // Regione: una zona intera caricata come modulo solo quando ti avvicini.
     // load() → Promise<{ group, dispose? }>; la zona si libera oltre radius + 60 m.
     // opts.near: una zona piccola che arriva solo a meno di near metri (gli interni delle botteghe) e se ne va oltre near + 30
+    // opts.era: la regione c'è solo in quell'epoca ('oggi' | 'sirika'); senza, c'è in tutte e due
     region(name, center, radius, load, opts = {}) {
-        this.regions.push({ name, center: new THREE.Vector3(center.x, 0, center.z), radius, load, near: opts.near, state: 'off', obj: null });
+        this.regions.push({ name, center: new THREE.Vector3(center.x, 0, center.z), radius, load, near: opts.near, era: opts.era, state: 'off', obj: null });
+    }
+    // Libro V: cambia epoca; le regioni dell'altra epoca se ne vanno subito
+    setEra(era) {
+        this.era = era;
+        for (const R of this.regions) if (R.era && R.era !== this.era && R.state === 'on') this.unloadRegion(R);
     }
     loadRegion(R) {
         if (R.promise) return R.promise;
         R.state = 'loading';
         return (R.promise = R.load().then(obj => {
+            // arrivata quando l'isola aveva già cambiato epoca: si butta
+            if (R.era && R.era !== this.era) { obj.dispose?.(); R.state = 'off'; R.promise = null; return R; }
             R.obj = obj; R.state = 'on';
             if (obj.group) {
                 this.scene.add(obj.group);
@@ -360,12 +370,13 @@ export class Streamer {
     }
     // per i viaggi: carica subito la regione che contiene (x, z) e aspetta che sia pronta
     async ensureAt(x, z) {
-        const R = this.regions.find(r => Math.hypot(x - r.center.x, z - r.center.z) < r.radius + 20);
+        const R = this.regions.find(r => !(r.era && r.era !== this.era) && Math.hypot(x - r.center.x, z - r.center.z) < r.radius + 20);
         if (R && R.state !== 'on') await this.loadRegion(R);
         return R;
     }
     updateRegions(focus) {
         for (const R of this.regions) {
+            if (R.era && R.era !== this.era) { if (R.state === 'on') this.unloadRegion(R); continue; }
             const d = Math.hypot(focus.x - R.center.x, focus.z - R.center.z) - R.radius;
             const a = regionAction(R.state, d, R.near, this.dist.large);
             if (a === 'load') this.loadRegion(R);

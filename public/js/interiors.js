@@ -41,6 +41,7 @@ export class Interiors {
             return;
         }
         for (const I of this.list) {
+            if (I.off) continue;   // Libro V: su Sirika la forgia e la sartoria non ci sono
             const [lx, lz] = this.local(I, P.x, P.z);
             if (Math.abs(lx) < I.w / 2 - 0.4 && lz < I.d / 2 - 0.65 && lz > -I.d / 2 && P.y > I.y - 1 && P.y < I.y + I.h) { this.enter(I); break; }
         }

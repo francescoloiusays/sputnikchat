@@ -678,7 +678,9 @@ class Game {
             for (const p of this.players.values()) p.dispose();
             this.players.clear();
             this.destroyPeers();
-            this.room = { id: s.room, name: s.name, private: s.private };
+            this.room = { id: s.room, name: s.name, private: s.private, era: s.era || 'oggi' };
+            // Libro V: la stanza dice l'epoca; l'isola cambia intorno al giocatore, dietro il bianco
+            this.eraQueue = (this.eraQueue || Promise.resolve()).then(() => this.changeEra(s.era || 'oggi')).catch(e => console.warn('[epoca]', e));
             for (const info of s.players) this.players.set(info.id, new RemotePlayer(this, info));
             this.duels.clear();
             for (const d of s.duels || []) this.duels.set(d.id, d);
@@ -1150,6 +1152,26 @@ class Game {
             { kind: r.got ? 'ok' : 'info', icon: M.icon, duration: 2600 });
         if (r.seal) { this.audio.play('special'); toast(h('div', {}, h('b', {}, `Hai trovato il ${SEALS[r.seal].name}!`), h('div', {}, `${SEALS[r.seal].desc} Incastonalo sulla carta all'Altare.`)), { kind: 'coin', icon: SEALS[r.seal].icon, duration: 9000 }); }
     }
+    // Libro V · l'isola cambia epoca: dissolvenza al bianco, i pezzi di oggi si spengono (o tornano),
+    // le regioni dell'altra epoca se ne vanno, si aspetta quella nuova, poi il bianco si scioglie
+    async changeEra(era) {
+        const W = this.world;
+        if (!W || W.era === era) return;
+        const veil = this.eraVeil ||= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'era-veil' }));
+        veil.style.cssText = 'position:fixed;inset:0;background:#fffaf0;opacity:0;transition:opacity .6s ease;pointer-events:none;z-index:90';
+        void veil.offsetWidth;
+        veil.style.opacity = '1';
+        await new Promise(r => setTimeout(r, 620));
+        const t0 = performance.now();
+        this.stream.setEra(era);
+        this.world.setEra(era, (o, on) => this.stream.suppress(o, on));
+        for (const I of this.interiors?.list || []) if (I.id === 'forgia' || I.id === 'sartoria') I.off = era === 'sirika';
+        const P = this.player?.pos;
+        if (P) await this.stream?.ensureAt(P.x, P.z);
+        this.eraSwapMs = Math.round(performance.now() - t0);
+        veil.style.opacity = '0';
+    }
+
     renderTicker() {
         const box = $('#duel-ticker');
         if (!box) return;
@@ -1839,7 +1861,7 @@ class Game {
         let dist = C.dist;
         this.raycaster.set(target, off);
         this.raycaster.far = dist;
-        const hit = this.raycaster.intersectObjects(this.world.cameraBlockers, false)[0];
+        const hit = this.raycaster.intersectObjects(this.world.camBlockers, false)[0];
         if (hit) dist = Math.max(0.6, hit.distance - 0.3);
         const pos = target.clone().addScaledVector(off, dist);
         const gh = Math.max(this.world.terrainAt(pos.x, pos.z), 0) + 0.35;

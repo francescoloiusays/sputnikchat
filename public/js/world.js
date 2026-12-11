@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ELEMENTS, GATHER, FISH_SPOT, STONES, GRAVES, GRAVES_LEVEL, BOUNTY_BOARD, FOUNTAIN, PHONE_SPOT, CANTO_SEEDS, WHITE_ROOM, TOLL } from './shared/catalog.js';
 import { buildChapel, buildCemetery as buildGraveyard } from './rovine.js';
+import { suppress } from './shared/hlod.js';
 import { TABLETS } from './shared/lore.js';
 import { FireSet, makeSconce, makeBrazier, Gallery, makeWindow } from './decor.js';
 import { buildKeep, buildWhiteRoom, buildGarden, GARDENS } from './room.js';
@@ -350,6 +351,7 @@ export class World {
         this.Q = QUALITY[this.quality] || QUALITY.splendida;
         this.colliders = [];
         this.cameraBlockers = [];
+        this.camBlockers = this.cameraBlockers;   // quelli che fermano la telecamera adesso (su Sirika: senza i pezzi spenti)
         this.interactables = [];
         this.animated = [];
         this.lights = [];
@@ -385,14 +387,18 @@ export class World {
         this.buildWater();
         this.buildPlaza();
         this.buildNature();
+        this.era = 'oggi';      // Libro V: 'oggi' | 'sirika' (setEra)
+        this.oggi = {};         // i pezzi che su Sirika non ci sono: { objs, cols } per voce (capture)
         this.buildRuins();
-        this.buildCemetery();
+        this.capture('cimitero', () => this.buildCemetery());
         this.buildShops();
         this.buildBridge();
-        this.buildCastle();
+        this.capture('castello', () => this.buildCastle());
         this.buildDock();
         this.buildWisps();
         this.buildGather();
+        // i fuochi fatui e i frammenti del cimitero: su Sirika c'è il sole
+        this.oggi.fuochi = { objs: [...this.wisps.map(w => w.s), ...[...this.gatherNodes.values()].filter(N => Math.hypot(N.n.x - WORLD.CEMETERY.x, N.n.z - WORLD.CEMETERY.z) < 16).map(N => N.g)], cols: [] };
         this.buildPlaces();
         this.buildMapImage();
         if (alta) this.buildGrass();
@@ -433,6 +439,7 @@ export class World {
         let h = this.terrainAt(x, z);
         if (this.onBridge(x, z)) { const d = this.bridgeDeck(z); if (d <= feetY + step + 0.3) h = Math.max(h, d); }
         for (const c of this.colliders) {
+            if (c.off) continue;
             if (c.y1 > feetY + step || c.noWalk) continue;
             if (this.inside(c, x, z, 0)) h = Math.max(h, c.y1);
         }
@@ -447,6 +454,7 @@ export class World {
     // Spinge fuori dai collider (cerchio di raggio r ai piedi feetY)
     collide(pos, r, feetY, height = 1.8, step = 0.55) {
         for (const c of this.colliders) {
+            if (c.off) continue;
             if (c.y1 <= feetY + step && !c.noWalk) continue;
             if (feetY >= c.y1 - 0.02 || feetY + height <= c.y0) continue;
             const dx = pos.x - c.x, dz = pos.z - c.z;
@@ -500,7 +508,32 @@ export class World {
         if (ix < 0 || iz < 0 || ix >= n || iz >= n) return nearRiva(x, z) ? rivaShore(x, z) : 1e9;
         return this.shoreD[iz * n + ix];
     }
-    onDeck(x, z) { for (const c of this.colliders) if (c.deck && this.inside(c, x, z, 0.2)) return true; return false; }
+    onDeck(x, z) { for (const c of this.colliders) if (c.deck && !c.off && this.inside(c, x, z, 0.2)) return true; return false; }
+    // Libro V: registra cosa costruisce fn (figli nuovi della scena, collider nuovi) sotto la voce key di this.oggi
+    capture(key, fn) {
+        const kids = new Set(this.scene.children), nc = this.colliders.length;
+        const out = fn();
+        const e = (this.oggi[key] ||= { objs: [], cols: [] });
+        for (const o of this.scene.children) if (!kids.has(o)) e.objs.push(o);
+        e.cols.push(...this.colliders.slice(nc));
+        return out;
+    }
+    // Libro V: l'isola cambia epoca intorno al giocatore. Su Sirika i pezzi di oggi si spengono (hide: lo
+    // spegnimento dello streaming, che rifà i blocchi da lontano) e i loro muri non fermano più nessuno.
+    setEra(era, hide = suppress) {
+        era = era === 'sirika' ? 'sirika' : 'oggi';
+        if (era === this.era) return false;
+        this.era = era;
+        const on = era === 'sirika';
+        for (const e of Object.values(this.oggi)) {
+            // un pezzo grande che lo streaming ha spezzato in celle (userData.splitInto) si spegne a pezzi
+            const objs = e.objs.flatMap(o => o.userData.splitInto || [o]);
+            hide(objs, on);
+            for (const c of e.cols) c.off = on;
+        }
+        this.camBlockers = on ? this.cameraBlockers.filter(m => !(m.userData.suppressed > 0)) : this.cameraBlockers;
+        return true;
+    }
     addBox(x, z, w, d, y0, y1, ry = 0, opts = {}) {
         this.colliders.push({ type: 'box', x, z, hw: w / 2, hd: d / 2, cos: Math.cos(ry), sin: Math.sin(ry), y0, y1, ...opts });
     }
@@ -925,7 +958,7 @@ export class World {
         };
         // cappella in rovina (rovine.js): facciata, abside, fianchi, pilastri, altare coi Sette Semi
         const cx = 30, cz = 52;
-        buildChapel(this, cx, cz);
+        this.capture('cappella', () => buildChapel(this, cx, cz));
         for (let i = 0; i < 4; i++) r();   // le vecchie colonne consumavano 4 numeri: i muretti sparsi restano dov'erano
         this.interactables.push({ id: 'altare', x: cx, z: cz + 2.8, r: 2.8, label: 'Altare dei Sette Semi: risveglia la carta, incanta, infondi' });
         // muretti sparsi
@@ -1040,101 +1073,105 @@ export class World {
         const iron = new THREE.MeshStandardMaterial({ color: '#2d2d33', metalness: 0.85, roughness: 0.35 });
 
         // --- FORGIA: focolare, incudine, mantice, tinozza, rastrelliera ---
-        const F = building('forgia', S.forgia, 'Forgia', '#ff9a3a', new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.95 }));
-        const fg = F.grp;
-        // il focolare contro il muro di fondo, col suo comignolo
-        const hearth = new THREE.Mesh(wallBox(2.4, 1.1, 1.3), this.matStone); hearth.position.set(-2.2, 0.55, -2.75); fg.add(hearth);
-        const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.2), this.matDark); mouth.position.set(-2.2, 0.62, -2.08); fg.add(mouth);
-        const coals = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.9), new THREE.MeshBasicMaterial({ color: '#ff5a10' })); coals.position.set(-2.2, 1.12, -2.75); fg.add(coals);
-        const chim = new THREE.Mesh(wallBox(1.3, SH - 1.1, 0.9), this.matStone); chim.position.set(-2.2, 1.1 + (SH - 1.1) / 2, -3.0); fg.add(chim);
-        const flame = this.fires.make(1.3); flame.position.set(-2.2, 1.12, -2.7); fg.add(flame);
-        const hearthLight = new THREE.PointLight('#ff6a20', 18, 7, 1.6); hearthLight.position.set(-2.2, 1.6, -2.1); fg.add(hearthLight);
-        this.shops.find(s => s.id === 'forgia').keep.add(flame).add(hearthLight);   // il fuoco e la sua luce restano anche sul focolare HD
-        this.lights.push({ l: hearthLight, base: 18, sp: 4 });
-        this.animated.push((dt, t) => { coals.material.color.setHSL(0.04 + Math.sin(t * 3) * 0.01, 1, 0.45 + Math.sin(t * 7) * 0.08); });
-        F.solid(-2.2, -2.75, 2.4, 1.3, 1.1);
-        // il mantice accanto al fuoco
-        const bel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.35, 0.9, 4, 1), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.9 }));
-        bel.rotation.z = Math.PI / 2; bel.scale.set(1, 1, 0.5); bel.position.set(-0.7, 0.45, -2.85); fg.add(bel);
-        // l'incudine in mezzo, Mastro Brace ci sta dietro
-        const anvil = new THREE.Group();
-        anvil.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.35), this.matStone).translateY(0.25));
-        anvil.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.32), iron).translateY(0.6));
-        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 6), iron); horn.rotation.z = -Math.PI / 2; horn.position.set(0.6, 0.6, 0); anvil.add(horn);
-        anvil.position.set(0.8, 0, -0.35); anvil.rotation.y = Math.PI / 2; fg.add(anvil);
-        F.solid(0.8, -0.35, 0.5, 0.9, 0.75);
-        // la tinozza per temprare
-        const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.6, 24), this.matWood); tub.position.set(2.6, 0.3, -2.5); fg.add(tub);
-        const water = new THREE.Mesh(new THREE.CircleGeometry(0.38, 14), new THREE.MeshStandardMaterial({ color: '#1a2a38', metalness: 0.6, roughness: 0.15 }));
-        water.rotation.x = -Math.PI / 2; water.position.set(2.6, 0.56, -2.5); fg.add(water);
-        F.solid(2.6, -2.5, 0.9, 0.9, 0.6);
-        // la rastrelliera con le armi di Brace, sul muro di destra
-        const rack = new THREE.Group(); rack.position.set(SW / 2 - 0.45, 0, 1.0); rack.rotation.y = -Math.PI / 2; fg.add(rack);
-        for (const y of [0.35, 1.45]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.12), this.matWood); bar.position.set(0, y, 0); rack.add(bar); }
-        for (const x of [-1.05, 1.05]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.12), this.matWood); leg.position.set(x, 0.85, 0); rack.add(leg); }
-        [['spada', 'ferro'], ['ascia', 'ferro'], ['lancia', 'ferro'], ['martello', 'ossidiana']].forEach(([type, material], i) => {
-            const w = buildWeapon({ type, material, handle: 'cuoio', gem: 'nessuna', name: '' });
-            w.rotation.set(0, 0, 0.06); w.updateMatrixWorld(true);
-            w.position.set(-0.75 + i * 0.5, 0.03 - new THREE.Box3().setFromObject(w).min.y, 0.08);   // poggiata a terra, non dentro il pavimento
-            rack.add(w);
+        this.capture('forgia', () => {
+            const F = building('forgia', S.forgia, 'Forgia', '#ff9a3a', new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.95 }));
+            const fg = F.grp;
+            // il focolare contro il muro di fondo, col suo comignolo
+            const hearth = new THREE.Mesh(wallBox(2.4, 1.1, 1.3), this.matStone); hearth.position.set(-2.2, 0.55, -2.75); fg.add(hearth);
+            const mouth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.2), this.matDark); mouth.position.set(-2.2, 0.62, -2.08); fg.add(mouth);
+            const coals = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.9), new THREE.MeshBasicMaterial({ color: '#ff5a10' })); coals.position.set(-2.2, 1.12, -2.75); fg.add(coals);
+            const chim = new THREE.Mesh(wallBox(1.3, SH - 1.1, 0.9), this.matStone); chim.position.set(-2.2, 1.1 + (SH - 1.1) / 2, -3.0); fg.add(chim);
+            const flame = this.fires.make(1.3); flame.position.set(-2.2, 1.12, -2.7); fg.add(flame);
+            const hearthLight = new THREE.PointLight('#ff6a20', 18, 7, 1.6); hearthLight.position.set(-2.2, 1.6, -2.1); fg.add(hearthLight);
+            this.shops.find(s => s.id === 'forgia').keep.add(flame).add(hearthLight);   // il fuoco e la sua luce restano anche sul focolare HD
+            this.lights.push({ l: hearthLight, base: 18, sp: 4 });
+            this.animated.push((dt, t) => { coals.material.color.setHSL(0.04 + Math.sin(t * 3) * 0.01, 1, 0.45 + Math.sin(t * 7) * 0.08); });
+            F.solid(-2.2, -2.75, 2.4, 1.3, 1.1);
+            // il mantice accanto al fuoco
+            const bel = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.35, 0.9, 4, 1), new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.9 }));
+            bel.rotation.z = Math.PI / 2; bel.scale.set(1, 1, 0.5); bel.position.set(-0.7, 0.45, -2.85); fg.add(bel);
+            // l'incudine in mezzo, Mastro Brace ci sta dietro
+            const anvil = new THREE.Group();
+            anvil.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.35), this.matStone).translateY(0.25));
+            anvil.add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.32), iron).translateY(0.6));
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 6), iron); horn.rotation.z = -Math.PI / 2; horn.position.set(0.6, 0.6, 0); anvil.add(horn);
+            anvil.position.set(0.8, 0, -0.35); anvil.rotation.y = Math.PI / 2; fg.add(anvil);
+            F.solid(0.8, -0.35, 0.5, 0.9, 0.75);
+            // la tinozza per temprare
+            const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.6, 24), this.matWood); tub.position.set(2.6, 0.3, -2.5); fg.add(tub);
+            const water = new THREE.Mesh(new THREE.CircleGeometry(0.38, 14), new THREE.MeshStandardMaterial({ color: '#1a2a38', metalness: 0.6, roughness: 0.15 }));
+            water.rotation.x = -Math.PI / 2; water.position.set(2.6, 0.56, -2.5); fg.add(water);
+            F.solid(2.6, -2.5, 0.9, 0.9, 0.6);
+            // la rastrelliera con le armi di Brace, sul muro di destra
+            const rack = new THREE.Group(); rack.position.set(SW / 2 - 0.45, 0, 1.0); rack.rotation.y = -Math.PI / 2; fg.add(rack);
+            for (const y of [0.35, 1.45]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.12), this.matWood); bar.position.set(0, y, 0); rack.add(bar); }
+            for (const x of [-1.05, 1.05]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.7, 0.12), this.matWood); leg.position.set(x, 0.85, 0); rack.add(leg); }
+            [['spada', 'ferro'], ['ascia', 'ferro'], ['lancia', 'ferro'], ['martello', 'ossidiana']].forEach(([type, material], i) => {
+                const w = buildWeapon({ type, material, handle: 'cuoio', gem: 'nessuna', name: '' });
+                w.rotation.set(0, 0, 0.06); w.updateMatrixWorld(true);
+                w.position.set(-0.75 + i * 0.5, 0.03 - new THREE.Box3().setFromObject(w).min.y, 0.08);   // poggiata a terra, non dentro il pavimento
+                rack.add(w);
+            });
+            F.solid(SW / 2 - 0.45, 1.0, 0.4, 2.2, 1.7);
+            const [ffx, ffz] = F.toWorld(SW / 2 - 1.4, 1.0);
+            this.interactables.push({ id: 'forgia', x: ffx, z: ffz, r: 1.8, label: 'Forgia: crea o migliora un\'arma' });
+            // il banco da lavoro sul muro di sinistra, verso la porta
+            const bench = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 2.0), this.matWood); bench.position.set(-SW / 2 + 0.75, 0.45, 1.3); fg.add(bench);
+            for (let i = 0; i < 3; i++) { const tl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.3), iron); tl.position.set(-SW / 2 + 0.7, 0.94, 0.6 + i * 0.55); tl.rotation.y = i * 0.6; fg.add(tl); }
+            F.solid(-SW / 2 + 0.75, 1.3, 0.8, 2.0, 0.9);
         });
-        F.solid(SW / 2 - 0.45, 1.0, 0.4, 2.2, 1.7);
-        const [ffx, ffz] = F.toWorld(SW / 2 - 1.4, 1.0);
-        this.interactables.push({ id: 'forgia', x: ffx, z: ffz, r: 1.8, label: 'Forgia: crea o migliora un\'arma' });
-        // il banco da lavoro sul muro di sinistra, verso la porta
-        const bench = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 2.0), this.matWood); bench.position.set(-SW / 2 + 0.75, 0.45, 1.3); fg.add(bench);
-        for (let i = 0; i < 3; i++) { const tl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.3), iron); tl.position.set(-SW / 2 + 0.7, 0.94, 0.6 + i * 0.55); tl.rotation.y = i * 0.6; fg.add(tl); }
-        F.solid(-SW / 2 + 0.75, 1.3, 0.8, 2.0, 0.9);
 
         // --- SARTORIA: bancone, scaffale delle stoffe, manichini, appendiabiti ---
-        const T = building('sartoria', S.sartoria, 'Sartoria', '#d9a0ff', new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.85 }));
-        const sg = T.grp;
-        // il bancone, la Sarta ci sta dietro
-        const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.95, 0.7), this.matWood); counter.position.set(0, 0.475, -0.9); sg.add(counter);
-        const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.5), new THREE.MeshStandardMaterial({ color: '#7a1018', roughness: 0.95 })); cloth.position.set(-0.6, 0.97, -0.9); cloth.rotation.y = 0.12; sg.add(cloth);
-        const sciss = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12), iron); sciss.rotation.x = -Math.PI / 2; sciss.position.set(0.7, 0.97, -0.85); sg.add(sciss);
-        T.solid(0, -0.9, 3.6, 0.7, 0.95);
-        // lo scaffale delle stoffe sul muro di fondo
-        for (const y of [0.6, 1.3, 2.0]) {
-            const sh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.5), this.matWood); sh.position.set(0, y, -SD / 2 + ST + 0.28); sg.add(sh);
-            for (let i = 0; i < 6; i++) {
-                const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.46, 20), new THREE.MeshStandardMaterial({ color: ['#3d1466', '#7a1018', '#1d2a6b', '#2f4a24', '#c99a2e', '#e8d6a8'][(i + Math.round(y * 10)) % 6], roughness: 0.9 }));
-                roll.rotation.x = Math.PI / 2; roll.position.set(-1.45 + i * 0.58, y + 0.16, -SD / 2 + ST + 0.28); sg.add(roll);
+        this.capture('sartoria', () => {
+            const T = building('sartoria', S.sartoria, 'Sartoria', '#d9a0ff', new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.85 }));
+            const sg = T.grp;
+            // il bancone, la Sarta ci sta dietro
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.95, 0.7), this.matWood); counter.position.set(0, 0.475, -0.9); sg.add(counter);
+            const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.5), new THREE.MeshStandardMaterial({ color: '#7a1018', roughness: 0.95 })); cloth.position.set(-0.6, 0.97, -0.9); cloth.rotation.y = 0.12; sg.add(cloth);
+            const sciss = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12), iron); sciss.rotation.x = -Math.PI / 2; sciss.position.set(0.7, 0.97, -0.85); sg.add(sciss);
+            T.solid(0, -0.9, 3.6, 0.7, 0.95);
+            // lo scaffale delle stoffe sul muro di fondo
+            for (const y of [0.6, 1.3, 2.0]) {
+                const sh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.5), this.matWood); sh.position.set(0, y, -SD / 2 + ST + 0.28); sg.add(sh);
+                for (let i = 0; i < 6; i++) {
+                    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.46, 20), new THREE.MeshStandardMaterial({ color: ['#3d1466', '#7a1018', '#1d2a6b', '#2f4a24', '#c99a2e', '#e8d6a8'][(i + Math.round(y * 10)) % 6], roughness: 0.9 }));
+                    roll.rotation.x = Math.PI / 2; roll.position.set(-1.45 + i * 0.58, y + 0.16, -SD / 2 + ST + 0.28); sg.add(roll);
+                }
             }
-        }
-        T.solid(0, -SD / 2 + ST + 0.28, 3.4, 0.5, 2.2);
-        // due manichini vestiti, vicino alla porta
-        const mannequin = (x, z, col, cape) => {
-            const man = new THREE.Group();
-            man.add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.06, 20), this.matWood).translateY(0.03));
-            man.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 12), this.matWood).translateY(0.55));
-            const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.4, 4, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
-            torso.position.y = 1.35; torso.scale.z = 0.6; man.add(torso);
-            if (cape) { const c = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.1), new THREE.MeshStandardMaterial({ color: cape, side: THREE.DoubleSide })); c.position.set(0, 1.15, -0.16); man.add(c); }
-            man.position.set(x, 0, z); sg.add(man);
-            T.solid(x, z, 0.5, 0.5, 1.7);
-        };
-        mannequin(-2.7, 1.7, '#5a1a6e', '#7a1018');
-        mannequin(2.7, 1.7, '#1d2a6b', '#c99a2e');
-        // l'appendiabiti con i capi appesi, sul muro di sinistra
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 12), iron); pole.rotation.x = Math.PI / 2; pole.position.set(-SW / 2 + 0.6, 1.85, -0.6); sg.add(pole);
-        for (let i = 0; i < 5; i++) {
-            const g = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.9), new THREE.MeshStandardMaterial({ color: ['#3d1466', '#1a1a1f', '#7a1018', '#2f4a24', '#e8e2d6'][i], side: THREE.DoubleSide, roughness: 0.9 }));
-            g.rotation.y = Math.PI / 2; g.position.set(-SW / 2 + 0.6, 1.35, -1.5 + i * 0.45); sg.add(g);
-        }
-        T.solid(-SW / 2 + 0.6, -0.6, 0.6, 2.4, 2);
-        const [ssx, ssz] = T.toWorld(-SW / 2 + 1.5, -0.6);
-        this.interactables.push({ id: 'sartoria', x: ssx, z: ssz, r: 1.8, label: 'Sartoria: vesti il tuo viandante' });
-        // uno specchio da sarta sul muro di destra
-        const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.7), new THREE.MeshStandardMaterial({ color: '#9ab0c8', metalness: 1, roughness: 0.08 }));
-        sm.position.set(SW / 2 - ST - 0.02, 1.2, -0.4); sm.rotation.y = -Math.PI / 2; sg.add(sm);
-        const smf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.85, 0.95), this.matWood); smf.position.set(SW / 2 - ST - 0.05, 1.2, -0.4); sg.add(smf);
+            T.solid(0, -SD / 2 + ST + 0.28, 3.4, 0.5, 2.2);
+            // due manichini vestiti, vicino alla porta
+            const mannequin = (x, z, col, cape) => {
+                const man = new THREE.Group();
+                man.add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.06, 20), this.matWood).translateY(0.03));
+                man.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 12), this.matWood).translateY(0.55));
+                const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.4, 4, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
+                torso.position.y = 1.35; torso.scale.z = 0.6; man.add(torso);
+                if (cape) { const c = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.1), new THREE.MeshStandardMaterial({ color: cape, side: THREE.DoubleSide })); c.position.set(0, 1.15, -0.16); man.add(c); }
+                man.position.set(x, 0, z); sg.add(man);
+                T.solid(x, z, 0.5, 0.5, 1.7);
+            };
+            mannequin(-2.7, 1.7, '#5a1a6e', '#7a1018');
+            mannequin(2.7, 1.7, '#1d2a6b', '#c99a2e');
+            // l'appendiabiti con i capi appesi, sul muro di sinistra
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 12), iron); pole.rotation.x = Math.PI / 2; pole.position.set(-SW / 2 + 0.6, 1.85, -0.6); sg.add(pole);
+            for (let i = 0; i < 5; i++) {
+                const g = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.9), new THREE.MeshStandardMaterial({ color: ['#3d1466', '#1a1a1f', '#7a1018', '#2f4a24', '#e8e2d6'][i], side: THREE.DoubleSide, roughness: 0.9 }));
+                g.rotation.y = Math.PI / 2; g.position.set(-SW / 2 + 0.6, 1.35, -1.5 + i * 0.45); sg.add(g);
+            }
+            T.solid(-SW / 2 + 0.6, -0.6, 0.6, 2.4, 2);
+            const [ssx, ssz] = T.toWorld(-SW / 2 + 1.5, -0.6);
+            this.interactables.push({ id: 'sartoria', x: ssx, z: ssz, r: 1.8, label: 'Sartoria: vesti il tuo viandante' });
+            // uno specchio da sarta sul muro di destra
+            const sm = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.7), new THREE.MeshStandardMaterial({ color: '#9ab0c8', metalness: 1, roughness: 0.08 }));
+            sm.position.set(SW / 2 - ST - 0.02, 1.2, -0.4); sm.rotation.y = -Math.PI / 2; sg.add(sm);
+            const smf = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.85, 0.95), this.matWood); smf.position.set(SW / 2 - ST - 0.05, 1.2, -0.4); sg.add(smf);
+        });
         // i mobili vecchi di ogni bottega (pavimento, soffitto e travi compresi): l'interno HD li spegne (regions/bottega.js)
         this.shopOld = {};
         for (const S of this.shops) this.shopOld[S.id] = S.grp.children.filter(c => !S.keep.has(c));
 
         // Bazar del Ratto e Barca Rovesciata della Retaia (bancarelle.js)
-        buildBazar(this);
+        this.capture('bazar', () => buildBazar(this));
         buildBarca(this);
         buildStalla(this);
         buildTerre(this);   // le Terre Nuove: lo studio di Rob, la Tavola Lunga, il borgo, il cantiere (terre.js)
@@ -1556,7 +1593,7 @@ export class World {
         const now = Date.now();
         for (const [id, N] of this.gatherNodes) {
             const off = (this.gatherState[id] || 0) > now;
-            N.g.visible = !off; N.it.off = off;
+            N.g.visible = !off && !(N.g.userData.suppressed > 0); N.it.off = off;   // su Sirika (Libro V) restano spenti
         }
     }
     // piccolo scoppio di luce dove si è raccolto
