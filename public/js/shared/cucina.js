@@ -62,6 +62,8 @@ export const RICETTE = {
         desc: 'Il pane di Tobia con la Carpa Lanterna: la cena che Greta portò a Nando sotto il ponte. Recuperi vita piano piano.' },
     cena: { name: 'La Cena Lunga', need: { acqua_nebbia: 1, funghi: 2, erbe: 2, bacche: 2, anguilla: 1, pane_tobia: 1 }, mods: { meter: 0.08, hp: 0.02 },
         desc: 'Un po\' di tutto il libro, cucinato in cinque. La super si carica prima, e un filo di vita in più.' },
+    pane_lontano: { name: 'Il pane di lontano lontano', need: { erbe: 1, acqua_nebbia: 1 }, mods: { hp: 0.03 },
+        desc: 'La ricetta senza nome del quaderno di Lux: pane storto, impastato come da piccoli. Un filo di vita in più.' },
 };
 export const RICETTE_IDS = Object.keys(RICETTE);
 // il gioco ai fornelli: tre fasi; dalla seconda volta cucina Lux, al massimo tre piatti al giorno

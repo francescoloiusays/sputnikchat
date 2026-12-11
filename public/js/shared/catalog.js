@@ -817,6 +817,7 @@ export const TITLES = {
     robcena: { name: 'Seduto alla Tavola Lunga', how: 'Cena con Rob il Righello, alla fine del suo racconto' },
     nomi: { name: 'Chi Restituisce i Nomi', how: 'Riporta a Nives il suo nome (fine del Libro III)' },
     lab: { name: 'Chi Ricorda i Sapori', how: 'Cucina La Cena Lunga per Pippo (fine del Libro IV)' },
+    sirika: { name: 'Chi è tornato a casa', how: 'Parti dal Molo di Sirika (fine del Libro V)' },
     // il Romanzo della Nebbia: un titolo per capitolo
     scintilla: { name: 'Scintilla', how: 'Chiudi il capitolo della Brace' },
     brina: { name: 'Brina', how: 'Chiudi il capitolo della Brina' },

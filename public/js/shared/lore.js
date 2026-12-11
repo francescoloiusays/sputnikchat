@@ -227,6 +227,51 @@ export const NPCS = {
             'Chiedimi pure qualcosa di loro: me la ricordo io. Di me, invece… quello è più difficile.'],
         actions: [],
     },
+    // =================================================================
+    //  LIBRO V · SIRIKA – L'ISOLA DEL SOLE (era: 'sirika': ci sono solo là)
+    // =================================================================
+    nonna: {
+        name: 'La signora', where: 'La Città dei Sassi', era: 'sirika', x: 46.2, z: 30.6, ry: -1.9, teach: null,
+        app: { sex: 'f', species: 'umano', build: 'robusto', height: 0.92, skin: '#d8b49a', eyes: 'tondi', eyeColor: '#6a4a2a', mouth: 'sorriso', hair: 'lunghi', hairColor: '#d8d0bc', beard: 'nessuna', topStyle: 'veste', top: '#3a3550', bottom: '#2a2630', shoes: '#2a1e18' },
+        look: {},
+        lines: ['Hai mangiato?', 'Le mani si lavano prima, non dopo.', 'Al sole ci si sta col cappello. Lo dico per te, mica per me.'],
+        actions: [],
+    },
+    amico: {
+        name: 'Nico', where: 'Il parco giochi', era: 'sirika', x: -29, z: 45.5, ry: 2.4, teach: null,
+        app: { species: 'umano', build: 'snello', height: 0.62, skin: '#c8987a', eyes: 'tondi', eyeColor: '#4a3020', mouth: 'sorriso', hair: 'ciuffo', hairColor: '#2a1a10', beard: 'nessuna', topStyle: 'giacca', top: '#3a8a5a', bottom: '#3a5a8a', shoes: '#e8e4dc' },
+        look: {},
+        lines: ['Facciamo a chi arriva prima al molo?', 'Io da grande faccio il marinaio. O il pompiere. O tutti e due.', "Mia madre dice che sono sempre in mezzo. Io dico che in mezzo si vede meglio."],
+        actions: [],
+    },
+    maestra: {
+        name: 'La maestra Ada', where: "L'Anfiteatro", era: 'sirika', x: 0, z: -96, ry: 0, teach: null,
+        app: { sex: 'f', species: 'umano', build: 'snello', height: 1.0, skin: '#e8c8b0', eyes: 'sottili', eyeColor: '#3a5a3a', mouth: 'neutro', hair: 'codino', hairColor: '#5a3a2a', beard: 'nessuna', topStyle: 'veste', top: '#8a3a4a', bottom: '#3a2e2a', shoes: '#2a1e18' },
+        look: {},
+        lines: ['Più forte! Quelli in cima alle gradinate devono sentirti.', 'Lo spettacolo si fa anche se piove. Qui non piove mai, ma si fa lo stesso.', 'Il teatro è un posto dove si dicono le cose vere con le parole degli altri.'],
+        actions: [],
+    },
+    bottegaio: {
+        name: 'Il signor Vito', where: 'Il negozietto', era: 'sirika', x: -16, z: 11.5, ry: Math.PI / 2, teach: null,
+        app: { species: 'umano', build: 'robusto', height: 1.0, skin: '#c8a080', eyes: 'assonnati', eyeColor: '#3a2414', mouth: 'neutro', hair: 'calvo', hairColor: '#8a8a8a', beard: 'baffi', topStyle: 'giacca', top: '#e8e0d0', bottom: '#3a3a40', shoes: '#2a1e18' },
+        look: { torso: 'grembiule' },
+        lines: ['Trottole, fionde, palloni, liquirizia. Qui da me c\'è tutto quello che serve a un bambino.', 'I palloni li vendo. Le vetrine le pago io.', 'Tu stai dalla signora dei Sassi? Salutamela.'],
+        actions: [],
+    },
+    negoziante: {
+        name: 'Teresa', where: 'Il negozio', era: 'sirika', x: 16, z: 11.5, ry: -Math.PI / 2, teach: null,
+        app: { sex: 'f', species: 'umano', build: 'medio', height: 0.98, skin: '#e0b898', eyes: 'luminosi', eyeColor: '#6a4a2a', mouth: 'sorriso', hair: 'lunghi', hairColor: '#1a1210', beard: 'nessuna', topStyle: 'veste', top: '#e8a83a', bottom: '#3a2e2a', shoes: '#8a3a2a' },
+        look: {},
+        lines: ['Entra, entra, che di qua si sta freschi!', "Cappelli, sandali, costumi: d'estate qui viene tutta l'isola.", 'Tua nonna? Viene il sabato. Prende sempre la stessa stoffa, da quarant\'anni.'],
+        actions: [['sirika_shop', 'Le cose di Teresa']],
+    },
+    barista: {
+        name: 'Peppe', where: 'Il chiringuito', era: 'sirika', x: 14.6, z: 34.5, ry: -Math.PI / 2, teach: null,
+        app: { species: 'umano', build: 'snello', height: 1.04, skin: '#a8714c', eyes: 'fieri', eyeColor: '#3a2414', mouth: 'sorriso', hair: 'corti', hairColor: '#1a1210', beard: 'pizzetto', topStyle: 'giacca', top: '#f2efe6', bottom: '#2f3d52', shoes: '#e8e4dc' },
+        look: {},
+        lines: ['Granita di limone o di mandorla? Tutte e due? Ma ti si gela la testa!', 'Da qui vedo tutto il molo. Le barche che arrivano, quelle che partono.', "Il ghiaccio lo porta la barca dell'alba. Se non arriva, si fa la limonata."],
+        actions: [['sirika_shop', 'Il bancone del chiringuito']],
+    },
 };
 
 // --- IN ONDA! (la puntata nella Stanza Bianca) ---

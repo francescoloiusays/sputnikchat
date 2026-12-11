@@ -10,7 +10,7 @@ test('il libro IV parte dopo L3_END', () => {
     assert.equal(bookOf(L3_END), 4);
     assert.equal(chapterNo(L3_END), 0);
     assert.equal(bookOf(L3_END - 1), 3);
-    assert.equal(L4_END, L2_CHAPTERS.length);
+    assert.equal(bookOf(L4_END), 5);
     assert.equal(book4().length, 5);
 });
 test('ogni spot esiste', () => {

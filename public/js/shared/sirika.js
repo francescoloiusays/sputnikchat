@@ -119,3 +119,6 @@ export function metOnDock(p) {
 }
 
 export const SIRIKA_DEDICA = 'A Lucia. E a tutte le nonne che ci hanno chiesto se avevamo mangiato.';
+
+// la signora dice il suo nome nel primo passo del capitolo V·5: da lì in poi è Nonna Lux
+export const nonnaName = (st) => ((st?.ch ?? 0) > L4_END + 4 || ((st?.ch ?? 0) === L4_END + 4 && (st?.i ?? 0) >= 1) ? 'Nonna Lux' : 'La signora');

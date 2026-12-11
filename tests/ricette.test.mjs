@@ -15,8 +15,8 @@ test('le stelle pesano', () => {
 test('ogni ricetta usa solo ingredienti esistenti', () => {
     for (const [id, R] of Object.entries(RICETTE)) for (const k of Object.keys(R.need)) assert.ok(INGR[k], id + ': ' + k);
 });
-test('le quattro ricette del libro', () => {
-    assert.deepEqual(Object.keys(RICETTE), ['tofu', 'zuppa', 'pane_ponte', 'cena']);
+test('le ricette dei libri IV e V', () => {
+    assert.deepEqual(Object.keys(RICETTE), ['tofu', 'zuppa', 'pane_ponte', 'cena', 'pane_lontano']);
     assert.deepEqual(RICETTE.cena.need, { acqua_nebbia: 1, funghi: 2, erbe: 2, bacche: 2, anguilla: 1, pane_tobia: 1 });
 });
 test('dal punteggio alle stelle', () => {
