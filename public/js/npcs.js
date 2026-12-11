@@ -22,9 +22,9 @@ export class Npcs {
             ch.root.position.set(N.x, y, N.z);
             ch.root.rotation.y = N.ry;
             app.scene.add(ch.root);
-            W.addCirc(N.x, N.z, 0.38, y - 0.5, y + 1.9);
+            W.addCirc(N.x, N.z, 0.38, y - 0.5, y + 1.9, { era: N.era || 'oggi' });   // Libro V: chi sta su Sirika c'è solo là
             // Rob, dopo la grande cena, non c'è più: non gli si parla
-            W.interactables.push({ id: 'npc', npc: id, x: N.x + Math.sin(N.ry) * 1.1, z: N.z + Math.cos(N.ry) * 1.1, y, r: 2.4, label: `Parla con ${N.name}`, when: id === 'rob' ? () => !robGone(app) : undefined });
+            W.interactables.push({ id: 'npc', npc: id, x: N.x + Math.sin(N.ry) * 1.1, z: N.z + Math.cos(N.ry) * 1.1, y, r: 2.4, label: `Parla con ${N.name}`, era: N.era || 'oggi', when: id === 'rob' ? () => !robGone(app) : undefined });
             this.list.push({ id, N, ch, ry: N.ry, talkT: 0 });
         }
     }
@@ -34,7 +34,10 @@ export class Npcs {
         if (n) { n.ch.play('saluta', 2); n.talkT = 4; }
     }
     update(dt, player, camPos) {
+        const era = this.app.world.era;
         for (const n of this.list) {
+            // Libro V: ognuno nel suo tempo (la signora, Nico, la maestra… solo su Sirika; gli altri solo oggi)
+            if ((n.N.era || 'oggi') !== era) { n.ch.root.visible = false; if (n.ch.tag) n.ch.tag.visible = false; continue; }
             const p = n.ch.root.position, d = camPos.distanceTo(p);
             // lontani: non si disegnano nemmeno (ogni personaggio sono ~30 pezzi)
             // Rob se n'è andato, dopo la cena: per chi l'ha vissuta, il portico resta vuoto

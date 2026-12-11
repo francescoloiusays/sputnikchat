@@ -80,6 +80,13 @@ function greyed(c, amount, dark) {
     return c.lerp(GREY, amount);
 }
 
+// Libro V: un colore viola o magenta vira verso l'azzurro (stessa luce, altra tinta)
+const _hsl = {};
+function unViolet(c) {
+    c.getHSL(_hsl);
+    if (_hsl.h > 0.68 && _hsl.h < 0.97) c.setHSL(0.6 + (_hsl.h - 0.68) * 0.1, _hsl.s * 0.75, _hsl.l);
+}
+
 export class Environment {
     constructor() {
         const C = () => new THREE.Color();
@@ -90,6 +97,7 @@ export class Environment {
             weather: 'sereno', weatherName: '', icon: 'sun',
         };
         this.forceNight = false;
+        this.sirika = false;   // Libro V: l'isola in epoca Sirika (main.changeEra)
         // per le prove: ?ora=13 e ?meteo=neve nell'indirizzo
         const q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
         this.debugHour = q.has('ora') ? +q.get('ora') % 24 : null;
@@ -136,6 +144,12 @@ export class Environment {
         greyed(S.fog, c * 0.68, dim * 0.3);
         for (const col of S.water) greyed(col, c * 0.45, dim * 0.3);
         S.fogD *= 1 + c * 0.35 + S.rain * 0.85 + S.snow * 1.05;
+        // Libro V · Sirika: nebbia leggera e niente viola (le tinte viola del cielo e della nebbia virano all'azzurro)
+        S.sirika = this.sirika;
+        if (this.sirika) {
+            S.fogD *= 0.35;
+            for (const col of [...S.sky, S.fog, S.mist, S.hemiS, S.amb]) unViolet(col);
+        }
         S.dirI *= Math.max(0.12, 1 - dim * 1.15);
         S.hemiI *= 1 + dim * 1.1 * S.day - dim * 0.1;
         S.ambI += c * 0.16;

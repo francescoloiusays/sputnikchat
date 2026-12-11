@@ -262,7 +262,7 @@ export class RobWorld {
         this.refresh();
     }
     want(k) { const st = stOf(this.app), S = robStep(st); return S?.k === 'find' && S.spots.includes(k) && !st.got.includes(k); }
-    refresh() { for (const c of this.items) c.g.visible = this.want(c.k); }
+    refresh() { for (const c of this.items) c.g.visible = this.want(c.k) && this.app.world.era !== 'sirika'; }
     async find(k) {
         const r = await act(this.app, 'find', { k });
         if (!r) return;

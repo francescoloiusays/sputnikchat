@@ -13,8 +13,9 @@ export function skyParams(S) {
     const day = clamp01(S.day ?? 1), cloud = clamp01(S.cloud || 0), rain = clamp01(S.rain || 0);
     const dusk = Math.max(bell(S.hour ?? 12, 19, 1.6), 0.8 * bell(S.hour ?? 12, 6, 1.2));   // tramonto (e un po' l'alba)
     const night = 1 - day;
-    const fog = smooth(0.0036, 0.008, S.fogD ?? 0.0029);                                    // più fitta della foschia di giorno
-    const violet = clamp01(Math.max(0.5 * dusk, 0.55 * night, 0.45 * fog));
+    // Libro V · su Sirika, l'isola del sole: la nebbia è un terzo e la vena viola non c'è
+    const fog = smooth(0.0036, 0.008, S.fogD ?? 0.0029) * (S.sirika ? 0.35 : 1);            // più fitta della foschia di giorno
+    const violet = S.sirika ? 0 : clamp01(Math.max(0.5 * dusk, 0.55 * night, 0.45 * fog));
     return {
         turbidity: 2.2 + cloud * 5 + rain * 6 + fog * 4,
         rayleigh: 1.1 * (1 - cloud * 0.55) + 0.6 * dusk,

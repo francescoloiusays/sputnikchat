@@ -74,3 +74,8 @@ test('il listino di Sirika', () => {
 test('la stanza di Sirika si chiama col suo nome', () => {
     assert.match(block('function roomName', '\n}'), /eraOfRoom\(room\) === 'sirika'\) return "Sirika – l'isola del sole"/);
 });
+
+test('entrare nella cripta fa avanzare il libro anche sullo schermo', () => {
+    const e = block("on('era:enter'", "on('era:leave'");
+    assert.match(e, /if \(adv\) me\.socket\.emit\('l2:step'/);
+});

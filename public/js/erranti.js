@@ -33,7 +33,7 @@ export class Erranti {
     update(dt, camPos) {
         const W = this.app.world, P = this.app.player?.pos, now = Date.now();
         for (const n of this.list) {
-            if (this.app.cena) { n.ch.root.visible = false; n.petF?.update(dt); continue; }   // durante la grande cena di Rob sono tutti a tavola
+            if (this.app.cena || W.era === 'sirika') { n.ch.root.visible = false; n.petF?.update(dt); continue; }   // a cena da Rob, o su Sirika (Libro V): non ci sono   // durante la grande cena di Rob sono tutti a tavola
             const at = erranteAt(n.id, now), ch = n.ch;
             // se gli parli si ferma a guardarti (solo da te: per gli altri continua la sua strada)
             const near = P && Math.hypot(P.x - ch.root.position.x, P.z - ch.root.position.z) < 3;

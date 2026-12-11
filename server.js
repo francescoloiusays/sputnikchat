@@ -2514,6 +2514,8 @@ io.on('connection', (socket) => {
         joinRoom(me, sirikaRoom(p.id, bookVDone(p)));
         me.pos = [CHIESA.x, me.pos[1], CHIESA.z];
         save(p); sendMe(me);
+        const adv = S?.k === 'find' && S.spots.includes('cripta');
+        if (adv) me.socket.emit('l2:step', { libro2: st, ...out });   // il libro va avanti: lo racconta libro2-ui
         reply({ ok: true, first, libro2: st, ...out });
     });
     on('era:leave', (d, reply) => {

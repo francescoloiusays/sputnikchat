@@ -17,6 +17,7 @@ import { TP } from './shared/terre.js';
 import { BP } from './shared/bosco.js';
 import { RIVA, RP, HUTS, rivaPt, rivaHeight, nearRiva } from './shared/riva.js';
 import { LOTTO, GW, GD } from './shared/casa.js';
+import { SIRIKA_PLACES } from './shared/sirika.js';
 
 // --- IL RIQUADRO DELLA RIVA DI LÀ: la terra oltre il mare, in piccolo, nell'angolo in alto a sinistra ---
 // (sulla carta i suoi luoghi hanno coordinate «finte» dentro il riquadro: così si cliccano come gli altri)
@@ -44,6 +45,8 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const wob = (x, y, a = 2.4, s = 0) => [x + fbm(x * 0.011 + s, y * 0.011, 2) * a, y + fbm(x * 0.011 + 40 + s, y * 0.011 - 17, 2) * a];
 
 // --- PUNTI D'INTERESSE ---
+// Libro V · su Sirika la carta mostra i posti di allora
+const SIRIKA_ATLAS = SIRIKA_PLACES.map((p, i) => ({ id: 'sirika' + i, cat: 'luoghi', ic: p.ic, p: 1, name: p.label, x: p.x, z: p.z, desc: "Sirika – l'isola del sole" }));
 const S = WORLD.SHOPS;
 const PLACES = [
     { id: 'forgia', cat: 'botteghe', ic: 'anvil', p: 1, name: 'Forgia di Vulcano', x: S.forgia.x, z: S.forgia.z, desc: 'Mastro Brace forgia armi su misura: tipo, materiale, impugnatura e gemma. Apre anche i castoni per le rune.' },
@@ -250,7 +253,8 @@ export class Atlas {
     marks() {
         const z = this.view.s / this.fitS, out = [], F = this.filters, me = this.app.me || {};
         const narrow = this.cw < 600;
-        for (const p of PLACES) if (F[p.cat] && (p.p === 1 || (p.p === 2 && (!narrow || z >= 1.4)) || z >= (narrow ? 2.2 : 1.5))) {
+        const places = this.app.world?.era === 'sirika' ? SIRIKA_ATLAS : PLACES;
+        for (const p of places) if (F[p.cat] && (p.p === 1 || (p.p === 2 && (!narrow || z >= 1.4)) || z >= (narrow ? 2.2 : 1.5))) {
             // chi non ha ancora la casa vede il cantiere di Rob
             if (p.id === 'casa' && !me.casa) out.push({ ...p, kind: 'poi', name: 'Il cantiere di Rob', desc: 'Due case a metà, i picchetti e le corde. Rob dice che un giorno, finita la sua storia, una sarà tua.' });
             else out.push({ ...p, kind: 'poi' });
@@ -451,7 +455,7 @@ export class Atlas {
         // i luoghi: numerati nell'ordine della leggenda
         const zone = (p) => p.inset ? 'La Riva di Là' : ['faro', 'relitto'].includes(p.id) ? 'In barca, al largo' : p.x > 60 ? 'Le Terre Nuove' : p.x < -70 ? 'Il Bosco che Profuma' : "L'Isola Fantasma";
         const ZONES = ["L'Isola Fantasma", 'Le Terre Nuove', 'Il Bosco che Profuma', 'In barca, al largo', 'La Riva di Là'];
-        const items = PLACES.map(p => ({ ...p, name: p.id === 'casa' && !me.casa ? 'Il cantiere di Rob' : p.name, zone: zone(p) }))
+        const items = (this.app.world?.era === 'sirika' ? SIRIKA_ATLAS : PLACES).map(p => ({ ...p, name: p.id === 'casa' && !me.casa ? 'Il cantiere di Rob' : p.name, zone: zone(p) }))
             .sort((p, q) => ZONES.indexOf(p.zone) - ZONES.indexOf(q.zone));
         items.forEach((p, i) => { p.n = i + 1; p.r = p.inset ? 19 : 24; p.ox = M + bx(p.x) * k; p.oy = M + bz(p.z) * k; p.cx = p.ox; p.cy = p.oy; });
         // i cerchi non si sovrappongono: si spingono un poco, e una linea sottile porta al punto vero

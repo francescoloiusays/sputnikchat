@@ -24,6 +24,7 @@ import { BOSCO, boscoMask, boscoRelief, BOSCO_PADS, BOSCO_PATHS, nearBoscoBuild,
 import { buildTerre } from './terre.js';
 import { Relief, tileHeights, roughRock } from './realism.js';
 import { Grass } from './grass.js';
+import { sirikaZone } from './shared/sirika.js';
 import { buildWeapon } from './character.js';
 
 // --- LAYOUT (metri) ---
@@ -386,9 +387,9 @@ export class World {
         this.buildTerrain();
         this.buildWater();
         this.buildPlaza();
-        this.buildNature();
         this.era = 'oggi';      // Libro V: 'oggi' | 'sirika' (setEra)
         this.oggi = {};         // i pezzi che su Sirika non ci sono: { objs, cols } per voce (capture)
+        this.buildNature();
         this.buildRuins();
         this.capture('cimitero', () => this.buildCemetery());
         this.buildShops();
@@ -440,6 +441,7 @@ export class World {
         if (this.onBridge(x, z)) { const d = this.bridgeDeck(z); if (d <= feetY + step + 0.3) h = Math.max(h, d); }
         for (const c of this.colliders) {
             if (c.off) continue;
+            if (c.era && c.era !== this.era) continue;
             if (c.y1 > feetY + step || c.noWalk) continue;
             if (this.inside(c, x, z, 0)) h = Math.max(h, c.y1);
         }
@@ -455,6 +457,7 @@ export class World {
     collide(pos, r, feetY, height = 1.8, step = 0.55) {
         for (const c of this.colliders) {
             if (c.off) continue;
+            if (c.era && c.era !== this.era) continue;   // Libro V: i muri dell'altra epoca non ci sono
             if (c.y1 <= feetY + step && !c.noWalk) continue;
             if (feetY >= c.y1 - 0.02 || feetY + height <= c.y0) continue;
             const dx = pos.x - c.x, dz = pos.z - c.z;
@@ -508,7 +511,7 @@ export class World {
         if (ix < 0 || iz < 0 || ix >= n || iz >= n) return nearRiva(x, z) ? rivaShore(x, z) : 1e9;
         return this.shoreD[iz * n + ix];
     }
-    onDeck(x, z) { for (const c of this.colliders) if (c.deck && !c.off && this.inside(c, x, z, 0.2)) return true; return false; }
+    onDeck(x, z) { for (const c of this.colliders) if (c.deck && !c.off && !(c.era && c.era !== this.era) && this.inside(c, x, z, 0.2)) return true; return false; }
     // Libro V: registra cosa costruisce fn (figli nuovi della scena, collider nuovi) sotto la voce key di this.oggi
     capture(key, fn) {
         const kids = new Set(this.scene.children), nc = this.colliders.length;
@@ -532,6 +535,11 @@ export class World {
             for (const c of e.cols) c.off = on;
         }
         this.camBlockers = on ? this.cameraBlockers.filter(m => !(m.userData.suppressed > 0)) : this.cameraBlockers;
+        // dentro gli edifici di Sirika non cresce l'erba di oggi (i riquadri li dà sirika/kit.js)
+        this.grass?.setHoles(on ? this.sirikaHoles || [] : [], 'sirika');
+        // il terreno cambia colore (vedi buildTerrain: due tavolozze)
+        const a = this.terrainGeo?.attributes.color;
+        if (a) { a.array.set(on ? this.terrainColor.sirika : this.terrainColor.oggi); a.needsUpdate = true; }
         return true;
     }
     addBox(x, z, w, d, y0, y1, ry = 0, opts = {}) {
@@ -613,18 +621,18 @@ export class World {
     // --- TERRENO ---
     buildTerrain() {
         const { MIN_X, MIN_Z } = WORLD, n = this.n;
-        const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
+        const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), colS = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
         const C = {
             deep: new THREE.Color('#140b1e'), sand: new THREE.Color('#4a4038'), mud: new THREE.Color('#362c25'),
             g1: new THREE.Color('#2f3a26'), g2: new THREE.Color('#3a3150'), rock: new THREE.Color('#58525f'), path: new THREE.Color('#5c4b3a'),
         };
+        // Libro V: la stessa isola tanto tempo fa, al sole (sabbia chiara, prati e ulivi, fondale turchese)
+        const CS = {
+            deep: new THREE.Color('#1d5a66'), sand: new THREE.Color('#b8a27a'), mud: new THREE.Color('#7d6a4c'),
+            g1: new THREE.Color('#5f7a38'), g2: new THREE.Color('#7f8a48'), rock: new THREE.Color('#948a78'), path: new THREE.Color('#a88e68'),
+        };
         const c = new THREE.Color(), tmp = new THREE.Color();
-        for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
-            const i = iz * n + ix, x = MIN_X + ix * this.cw, z = MIN_Z + iz * this.cd, h = this.H[i];
-            pos.set([x, h, z], i * 3);
-            uv.set([x / 4, z / 4], i * 2);
-            const hx = this.H[iz * n + Math.min(n - 1, ix + 1)] - h, hz = this.H[Math.min(n - 1, iz + 1) * n + ix] - h;
-            const slope = Math.hypot(hx, hz) / this.cw;
+        const paint = (C, x, z, h, slope, j) => {
             if (h < -0.4) c.copy(C.deep).lerp(C.sand, smooth(-3.5, -0.4, h));
             else if (h < 0.6) c.copy(C.sand).lerp(C.mud, smooth(-0.4, 0.6, h));
             else {
@@ -633,10 +641,19 @@ export class World {
             }
             c.lerp(C.rock, smooth(0.45, 0.9, slope));
             c.lerp(C.path, (1 - smooth(1.6, 3.2, pathDist(x, z))) * smooth(0, 0.5, h) * 0.85);
+            return tmp.copy(c).multiplyScalar(j);
+        };
+        for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) {
+            const i = iz * n + ix, x = MIN_X + ix * this.cw, z = MIN_Z + iz * this.cd, h = this.H[i];
+            pos.set([x, h, z], i * 3);
+            uv.set([x / 4, z / 4], i * 2);
+            const hx = this.H[iz * n + Math.min(n - 1, ix + 1)] - h, hz = this.H[Math.min(n - 1, iz + 1) * n + ix] - h;
+            const slope = Math.hypot(hx, hz) / this.cw;
             const j = 0.92 + hash(ix, iz) * 0.16;
-            tmp.copy(c).multiplyScalar(j);
-            col.set([tmp.r, tmp.g, tmp.b], i * 3);
+            paint(C, x, z, h, slope, j); col.set([tmp.r, tmp.g, tmp.b], i * 3);
+            paint(CS, x, z, h, slope, j); colS.set([tmp.r, tmp.g, tmp.b], i * 3);
         }
+        this.terrainColor = { oggi: col, sirika: colS };
         const idx = [];
         for (let iz = 0; iz < n - 1; iz++) for (let ix = 0; ix < n - 1; ix++) {
             const a = iz * n + ix, d = a + 1, b = a + n, cc = b + 1;
@@ -644,8 +661,9 @@ export class World {
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(col.slice(), 3));
         g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        this.terrainGeo = g;
         g.setIndex(idx);
         g.computeVertexNormals();
         // in qualità alta la grana del suolo è più fitta, si ripete senza cuciture e ha il suo rilievo
@@ -892,7 +910,8 @@ export class World {
         }
         this.mapTrees = per.flat();   // per la carta grande
         const m4 = new THREE.Matrix4();
-        variants.forEach((g, vi) => {
+        // gli alberi morti sono dell'isola di oggi: su Sirika si spengono (al loro posto, sirika/alberi.js)
+        this.capture('alberi', () => variants.forEach((g, vi) => {
             const list = per[vi];
             const im = new THREE.InstancedMesh(g, treeMat, list.length);
             list.forEach(([x, z, s, ry], i) => {
@@ -902,7 +921,7 @@ export class World {
             });
             im.castShadow = true; im.receiveShadow = true;
             this.scene.add(im);
-        });
+        }));
         // rocce
         const rockG = this.alta ? roughRock(2, 7) : new THREE.DodecahedronGeometry(1, 0);
         const rocks = [];
@@ -961,7 +980,8 @@ export class World {
         this.capture('cappella', () => buildChapel(this, cx, cz));
         for (let i = 0; i < 4; i++) r();   // le vecchie colonne consumavano 4 numeri: i muretti sparsi restano dov'erano
         this.interactables.push({ id: 'altare', x: cx, z: cz + 2.8, r: 2.8, label: 'Altare dei Sette Semi: risveglia la carta, incanta, infondi' });
-        // muretti sparsi
+        // muretti sparsi, cerchio di pietre e runa: rovine di oggi (su Sirika si spengono)
+        this.capture('rovine', () => {
         for (let i = 0; i < 26; i++) {
             const a = r() * Math.PI * 2, d = 22 + r() * 38;
             const x = WORLD.MAIN.x + Math.cos(a) * d, z = WORLD.MAIN.z + Math.sin(a) * d;
@@ -987,6 +1007,7 @@ export class World {
         rune.rotation.x = -Math.PI / 2; rune.position.set(sx, this.terrainAt(sx, sz) + 0.06, sz);
         this.scene.add(rune);
         this.animated.push((dt, t) => { rune.rotation.z = t * 0.3; rune.material.opacity = 0.45 + Math.sin(t * 1.7) * 0.25; });
+        });
     }
 
     // --- CIMITERO ---
@@ -1174,7 +1195,7 @@ export class World {
         this.capture('bazar', () => buildBazar(this));
         buildBarca(this);
         buildStalla(this);
-        buildTerre(this);   // le Terre Nuove: lo studio di Rob, la Tavola Lunga, il borgo, il cantiere (terre.js)
+        this.capture('terre', () => buildTerre(this));   // (su Sirika restano nella nebbia) le Terre Nuove: lo studio di Rob, la Tavola Lunga, il borgo, il cantiere (terre.js)
         // lanterne lungo il sentiero
         const P = WORLD.PATH;
         for (let i = 0; i < P.length - 1; i++) {
@@ -1761,6 +1782,7 @@ export class World {
     }
 
     zoneName(x, z, y = 0) {
+        if (this.era === 'sirika') return sirikaZone(x, z);
         if (Math.hypot(x - WORLD.FARO.x, z - WORLD.FARO.z) < WORLD.FARO.r + 10) return 'Il Faro Spento';
         if (Math.hypot(x - WORLD.RELITTO.x, z - WORLD.RELITTO.z) < WORLD.RELITTO.r + 14) return 'La Secca del Relitto';
         if (nearRiva(x, z)) return 'La Riva di Là';
@@ -1855,7 +1877,7 @@ export class World {
     nearestInteractable(x, z, y) {
         let best = null, bd = Infinity;
         for (const it of this.interactables) {
-            if (it.off || (it.when && !it.when()) || (it.y != null && y != null && Math.abs(y - it.y) > 2.5)) continue;
+            if (it.off || (it.era || 'oggi') !== this.era || (it.when && !it.when()) || (it.y != null && y != null && Math.abs(y - it.y) > 2.5)) continue;   // Libro V: ogni cosa nel suo tempo (era: 'both' = tutti e due)
             const d = Math.hypot(x - it.x, z - it.z);
             if (d < it.r && d < bd) { bd = d; best = it; }
         }

@@ -98,11 +98,13 @@ export class Grass {
         }
     }
     // rects: [x0, z0, x1, z1] in metri: lì l'erba non cresce (quel che c'era prima torna come era)
-    setHoles(rects) {
+    // key: chi chiede i buchi (la casa del giocatore, gli edifici di Sirika): ognuno tiene i suoi
+    setHoles(rects, key = 'casa') {
         const { n, minX, minZ, cw, cd } = this.grid, D = this.data, half = THREE.DataUtils.toHalfFloat;
+        (this.holeSets ||= new Map()).set(key, rects);
         for (const [i, v] of this.holed) D[i] = v;
         this.holed.clear();
-        for (const [x0, z0, x1, z1] of rects) {
+        for (const [x0, z0, x1, z1] of [...this.holeSets.values()].flat()) {
             // i punti della griglia dentro il riquadro allargato di mezza casella: dentro non resta un filo
             const i0 = Math.max(0, Math.ceil((x0 - minX) / cw - 0.5)), i1 = Math.min(n - 1, Math.floor((x1 - minX) / cw + 0.5));
             const j0 = Math.max(0, Math.ceil((z0 - minZ) / cd - 0.5)), j1 = Math.min(n - 1, Math.floor((z1 - minZ) / cd + 0.5));

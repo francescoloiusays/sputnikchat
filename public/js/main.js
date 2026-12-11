@@ -50,6 +50,8 @@ import { buildStorySpots, storyBeat, storyInteract, storyVoice, updateThread } f
 import { L2World, l2Door } from './libro2-ui.js';
 import { RobWorld } from './rob-ui.js';
 import { Erranti } from './erranti.js';
+import { Epoca } from './epoca.js';
+import { SIRIKA_PLACES } from './shared/sirika.js';
 import { Genti, genteDone } from './genti-ui.js';
 
 const ANIMS = ['idle', 'walk', 'run', 'air', 'sit'];
@@ -356,9 +358,10 @@ class Game {
         this.casaEditor = new CasaEditor(this);
         this.petF = new PetFollower(this);   // lo SputnikPet che ti viene dietro
         this.erranti = new Erranti(this);
+        this.epoca = new Epoca(this);   // Libro V: la cripta, la casetta, il muro di nebbia di Sirika
         this.cucina = new Cucina(this);       // Libro IV: la cucina di Nonna Lux, al Tofu della Nebbia
         watchVeduta(this);                    // prove del fotorealismo: ?vista=molo1 (vedi vedute.js)
-        this.palestra = new Palestra(this);   // la Palestra di Lorenzone, al secondo piano del mastio
+        this.palestra = this.world.capture('palestra', () => new Palestra(this));   // la Palestra di Lorenzone, al secondo piano del mastio (su Sirika si spegne col castello)
         this.genti = new Genti(this);        // le genti di passaggio: nascono ogni giorno dal motore dei personaggi    // gli abitanti che vanno e vengono dal borgo delle Terre Nuove
         this.storySpots = buildStorySpots(this);
         // luce di riempimento: il personaggio non resta mai in controluce
@@ -1166,6 +1169,11 @@ class Game {
         this.stream.setEra(era);
         this.world.setEra(era, (o, on) => this.stream.suppress(o, on));
         for (const I of this.interiors?.list || []) if (I.id === 'forgia' || I.id === 'sartoria') I.off = era === 'sirika';
+        for (const I of this.interiors?.list || []) if (I.era) I.off = I.era !== era;
+        this.env.sirika = era === 'sirika';
+        this.epoca?.arrive();      // il giocatore passa dalla cripta alla chiesa (o dalla casetta alla cripta) dietro il bianco
+        this.l2?.refresh();
+        this.robW?.refresh();      // i segni del ramo di Rob sono dell'isola di oggi
         const P = this.player?.pos;
         if (P) await this.stream?.ensureAt(P.x, P.z);
         this.eraSwapMs = Math.round(performance.now() - t0);
@@ -1315,6 +1323,7 @@ class Game {
         const it = this.nearInteract;
         if (!it) { if (this.nearPlayer) this.openPanel('profilo', this.nearPlayer.info.id); return; }
         const beat = (who) => { const b = storyBeat(this, who); return b && !['wait', 'early'].includes(b.kind); };
+        if (it.act) return it.act();   // chi porta con sé cosa fare (Libro V: la cripta, la casetta, la casa di Lux)
         if (it.id === 'storia') storyInteract(this, it.who);
         else if (it.id === 'specchio') beat('specchio') ? this.openPanel('storia', { who: 'specchio' }) : this.editAppearance();
         else if (it.id === 'canto' && beat('pietre')) this.openPanel('storia', { who: 'pietre' });
@@ -1568,7 +1577,7 @@ class Game {
         g.drawImage(img, -mx * k, -mz * k, img.width * k, img.height * k);
         g.font = '26px Planewalker, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         const R = S / 2 - 18;
-        for (const m of RM ? RM.markers : W.mapMarkers) {
+        for (const m of RM ? RM.markers : W.era === 'sirika' ? SIRIKA_PLACES : W.mapMarkers) {   // Libro V: su Sirika i posti di allora
             let x = (m.x - P.x) * ppm, y = (m.z - P.z) * ppm;
             const d = Math.hypot(x, y);
             if (d > R) { x *= R / d; y *= R / d; }
@@ -1619,6 +1628,7 @@ class Game {
         else if (this.mode === 'canto') { const ch = this.myChar; ch.root.position.copy(this.player.pos); ch.state = 'idle'; ch.speed = 0; this.updateFill(this.player); }
         this.npcs?.update(dt, this.player.pos, this.camera.position);
         this.erranti?.update(dt, this.camera.position);
+        this.epoca?.update(dt);
         this.genti?.update(dt, this.camera.position);
         this.casa?.update(dt);
         this.palestra?.update(dt, this.camera.position);
@@ -1631,6 +1641,8 @@ class Game {
         for (const p of this.players.values()) p.update(dt, this.camera.position);
         this.interiors?.update();
         this.interiors?.frame();
+        // il fondo (si vede dalle porte quando si è dentro): su Sirika è la nebbia chiara, non il viola di oggi
+        this.renderer.setClearColor(this.world.era === 'sirika' && this.scene.fog ? this.scene.fog.color : '#0b001a');
         if (this.mode === 'build') for (const ch of CHARACTERS) if (ch.tag) ch.tag.visible = false;   // arredando la casa: niente nomi sopra le teste
         this.updateMud(dt);
         this.mmT -= dt;

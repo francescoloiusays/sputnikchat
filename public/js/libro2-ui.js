@@ -233,7 +233,7 @@ export class L2World {
             g.add(glow);
             g.visible = false;
             W.scene.add(g);
-            const it = { id: 'l2spot', k, x: P.x, z: P.z, r: 2.2, label: P.label, when: () => this.want(k) };
+            const it = { id: 'l2spot', k, x: P.x, z: P.z, r: 2.2, label: P.label, era: P.era || 'oggi', when: () => this.want(k) };
             if (!P.swim) it.y = ground;
             W.interactables.push(it);
             this.items.push({ k, g, glow, y: ground, spinner, bob: !['lapide', 'terra', 'cippo'].includes(P.glow) });
@@ -261,7 +261,7 @@ export class L2World {
     }
     want(k) {
         const S = l2Step(stOf(this.app));
-        return S?.k === 'find' && S.spots.includes(k) && !stOf(this.app).got.includes(k);
+        return S?.k === 'find' && S.spots.includes(k) && !stOf(this.app).got.includes(k) && (L2_SPOTS[k]?.era || 'oggi') === (this.app.world?.era || 'oggi');
     }
     refresh() {
         for (const c of this.items) c.g.visible = this.want(c.k);

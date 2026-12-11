@@ -38,6 +38,33 @@ export const SIRIKA_PLACES = [
     { x: SASSI.x, z: SASSI.z, ic: 'door', label: 'Città dei Sassi' },
 ];
 
+// la casa della signora alla Città dei Sassi (sirika/sassi.js la costruisce): la signora aspetta fuori,
+// accanto alla porta (1,6 m di lato, 0,8 m davanti: chi entra le passa a fianco), guardando come lei (N.ry)
+export function casaSassi(N, w = 4.6, d = 5, h = 3.0, T = 0.35) {
+    const ry = N.ry, c = Math.cos(ry), s = Math.sin(ry);
+    const lxN = 1.6, lzN = d / 2 + 0.8;   // dove sta la signora, nelle coordinate della casa
+    const x = N.x - (lxN * c + lzN * s), z = N.z - (-lxN * s + lzN * c);
+    const L = (lx, lz) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c });
+    return { x, z, ry, w, d, h, T, door: L(0, d / 2), oven: L(-1.0, -d / 2 + T + 0.7) };
+}
+
+// il nome del posto in alto (al posto di quelli di oggi: niente Cappella, Cimitero o Castello su Sirika)
+const ZONE = [
+    [0, -91, 22, 'Anfiteatro'],
+    [-21, 10, 6.5, 'Il negozietto di Vito'],
+    [21, 10, 6.5, 'Da Teresa'],
+    [17, 36, 7, 'Il chiringuito di Peppe'],
+    [CHIESA.x, CHIESA.z, 9.5, 'La chiesa di Sirika'],
+    [-33, 40, 13, 'Parco giochi'],
+    [SASSI.x, SASSI.z, 14, 'La Città dei Sassi'],
+    [0, 14, 12, 'La piazza'],
+];
+export function sirikaZone(x, z) {
+    for (const [cx, cz, r, name] of ZONE) if (Math.hypot(x - cx, z - cz) < r) return name;
+    if (z > 82 && Math.abs(x) < 6) return 'Il molo';
+    return "Sirika – l'isola del sole";
+}
+
 // --- LE STANZE DEL SERVER ---
 // durante il libro Sirika è solo tua; finito il libro è di tutti quelli che l'hanno finito
 export const eraOfRoom = (room) => (typeof room === 'string' && (room === 'sirika' || room.startsWith('sirika:')) ? 'sirika' : 'oggi');

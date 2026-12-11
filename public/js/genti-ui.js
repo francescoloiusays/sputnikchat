@@ -37,7 +37,7 @@ export class Genti {
         const app = this.app, W = app.world, P = app.player?.pos, now = Date.now(), lv = app.me?.level || 1;
         for (const n of this.list) {
             const ch = n.ch;
-            if (app.cena || app.interior) { ch.root.visible = false; n.petF?.update(dt); continue; }
+            if (app.cena || app.interior || W.era === 'sirika') { ch.root.visible = false; n.petF?.update(dt); continue; }
             const at = genteAt(n.G, now);
             const near = P && Math.hypot(P.x - ch.root.position.x, P.z - ch.root.position.z) < 3;
             if (near && app.panels.current === 'gente' && app.panels.arg?.k === n.G.k) n.stop = 1.5;

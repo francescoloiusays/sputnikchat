@@ -120,8 +120,10 @@ export class Palestra {
         if (this.bag) { this.bagV = (this.bagV || 0) * Math.exp(-dt * 1.5) - (this.bag.rotation.x) * dt * 9; this.bag.rotation.x += this.bagV * dt; }
         if (this.bar) this.bar.position.y += ((this.barUp ? 1.6 : 1.05) - this.bar.position.y) * Math.min(1, dt * 8);
         if (this.rope && this.ropeSpin) this.rope.rotation.z += dt * 12;
-        const d = camPos.distanceTo(this.san.root.position), near = d < 40 && !this.app.interior;
-        this.g.visible = d < 90 && !this.app.interior;
+        // spenta col castello (Libro V, Sirika: world.capture 'palestra'): non si riaccende da sola
+        const off = this.g.userData.suppressed > 0;
+        const d = camPos.distanceTo(this.san.root.position), near = !off && d < 40 && !this.app.interior;
+        this.g.visible = !off && d < 90 && !this.app.interior;
         this.san.root.visible = near;
         characterLod(this.san, d);
         if (near) { this.san.state = 'idle'; this.san.update(dt); }
