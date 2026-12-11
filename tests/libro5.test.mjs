@@ -88,3 +88,44 @@ test('i testi non dicono «villaggio turistico» né «Matera», e la signora no
     assert.ok(!/Lux/.test(before));
     assert.ok(!/Lux/.test(JSON.stringify(NPCS.nonna.lines)));
 });
+
+test('la scena della chiesa: sottotitoli in ordine, dentro la scena, e la signora non dice il suo nome', async () => {
+    const { CHIESA_SUBS, CHIESA_LEN } = await import('../public/js/shared/sirika.js');
+    assert.ok(CHIESA_LEN >= 50 && CHIESA_LEN <= 70, 'fra 50 e 70 secondi');
+    let prev = 0;
+    for (const [a, b, who, text] of CHIESA_SUBS) {
+        assert.ok(a >= prev && b > a, `in ordine e senza sovrapposizioni: ${text}`);
+        assert.ok(who === null || who === 'nonna');
+        assert.doesNotMatch(text, /Lux|Lucia/);
+        prev = b;
+    }
+    assert.ok(prev < CHIESA_LEN, "l'ultimo sottotitolo finisce prima della scena");
+    const fs = await import('fs');
+    const m = fs.readFileSync('public/js/main.js', 'utf8');
+    assert.match(m, /onChiesa\(r\) \{\s*if \(!r\?\.first\) return;/);
+    assert.match(m, /new ChiesaScena\(this, \{ replay/);
+    const s = fs.readFileSync('public/js/chiesa-scena.js', 'utf8');
+    assert.match(s, /export class ChiesaScena/);
+    for (const f of ['update(dt)', 'skip()', 'finish()']) assert.ok(s.includes(f), f);
+    assert.match(s, /CHIESA_SUBS/);
+    assert.match(s, /kid: 6/);
+    assert.match(fs.readFileSync('public/js/libro2-ui.js', 'utf8'), /Rivedi la chiesa/);
+});
+
+test('la chiesa parte anche se la risposta di era:enter arriva prima del cambio d\'epoca', async () => {
+    const fs = await import('fs');
+    const m = fs.readFileSync('public/js/main.js', 'utf8');
+    assert.match(m, /this\.chiesaPending = true;/);
+    assert.match(m, /if \(this\.chiesaPending && this\.world\.era === 'sirika'\) \{ this\.chiesaPending = false; this\.playChiesa\(\); \}/);
+    // e lo controlla anche changeEra, alla fine
+    const ce = m.slice(m.indexOf('async changeEra('), m.indexOf('    renderTicker() {'));
+    assert.ok(ce.length > 200);
+    assert.match(ce, /this\.startChiesaIfPending\(\)/);
+});
+
+test('Character.dispose libera anche la gonna della veste (geometria propria di ogni personaggio)', async () => {
+    const fs = await import('fs');
+    const c = fs.readFileSync('public/js/character.js', 'utf8');
+    const d = c.slice(c.indexOf('    dispose() {'), c.indexOf('// Pose delle azioni'));
+    assert.match(d, /this\.skirt\?\.parts\.forEach\(p => p\.g\.dispose\(\)\)/);
+});

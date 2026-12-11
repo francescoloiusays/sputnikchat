@@ -51,6 +51,7 @@ import { L2World, l2Door } from './libro2-ui.js';
 import { RobWorld } from './rob-ui.js';
 import { Erranti } from './erranti.js';
 import { Epoca } from './epoca.js';
+import { ChiesaScena } from './chiesa-scena.js';
 import { SIRIKA_PLACES, kidAge } from './shared/sirika.js';
 import { Genti, genteDone } from './genti-ui.js';
 
@@ -402,6 +403,27 @@ class Game {
         this.player.yaw = Math.PI;
         this.cam.yaw = 0; this.cam.pitch = 0.28;
         this.showHud();
+    }
+    // Libro V: la prima volta su Sirika (era:enter risponde first) parte la scena della chiesa, appena l'isola ha cambiato epoca
+    onChiesa(r) {
+        if (!r?.first) return;
+        this.chiesaPending = true;   // la risposta può arrivare prima o dopo il cambio d'epoca: parte quando si è su Sirika
+        (this.eraQueue || Promise.resolve()).then(() => this.startChiesaIfPending());
+    }
+    startChiesaIfPending() {
+        if (this.chiesaPending && this.world.era === 'sirika') { this.chiesaPending = false; this.playChiesa(); }
+    }
+    // la chiesa com'era (rivista dal libro: replay). Alla fine si è davanti alla porta della chiesa
+    playChiesa({ replay = false } = {}) {
+        if (this.scena || this.prologue || this.world?.era !== 'sirika' || (this.mode !== 'world' && this.mode !== 'cutscene')) return false;
+        this.panels.close();
+        document.exitPointerLock?.();
+        $('#hud').classList.add('hidden');
+        $('#mobile-controls')?.classList.add('hidden');
+        $('#click-to-play').classList.add('hidden');
+        this.mode = 'cutscene';
+        this.scena = new ChiesaScena(this, { replay, onEnd: () => { this.scena = null; this.showHud(); } });
+        return true;
     }
     // l'approdo rivisto dal libro: alla fine si torna dov'eri
     playPrologue({ replay = true, markSeen = false } = {}) {
@@ -1184,6 +1206,7 @@ class Game {
         if (P) await this.stream?.ensureAt(P.x, P.z);
         this.eraSwapMs = Math.round(performance.now() - t0);
         veil.style.opacity = '0';
+        this.startChiesaIfPending();
     }
 
     renderTicker() {
@@ -1619,8 +1642,9 @@ class Game {
         this.updateEnv(dt);
         if (this.mode === 'duel' && this.duel) { this.duel.update(dt); return; }
         if (!this.world) return;
-        if (this.mode === 'cutscene' && this.prologue) {
-            this.prologue.update(dt);
+        const scena = this.prologue || this.scena;   // l'approdo o la chiesa (Libro V)
+        if (this.mode === 'cutscene' && scena) {
+            scena.update(dt);
             this.npcs?.update(dt, this.player.pos, this.camera.position);
             this.storySpots?.update(dt, this.world.t);
             this.world.update(dt, this.camera.position);

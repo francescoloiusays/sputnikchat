@@ -158,7 +158,12 @@ function bookSection(st, b) {
 export function l2Book(app) {
     const st = stOf(app);
     if (!st || (st.ch === 0 && st.i === 0)) return null;
-    return h('div', { class: 'bk-l2' }, bookSection(st, 2), bookSection(st, 3), bookSection(st, 4));
+    // Libro V: la chiesa vista la prima volta su Sirika si rivede da qui (solo su Sirika: la chiesa c'è solo lì)
+    const rivedi = st.chiesa ? h('button', {
+        class: 'btn btn-sm', html: iconSVG('altar'),
+        onclick: () => { if (app.world?.era !== 'sirika') return toast('La chiesa si rivede su Sirika.', { icon: 'altar' }); app.panels.close(); app.playChiesa({ replay: true }); },
+    }, 'Rivedi la chiesa') : null;
+    return h('div', { class: 'bk-l2' }, rivedi, bookSection(st, 2), bookSection(st, 3), bookSection(st, 4));
 }
 
 // --- la porta del faro ---

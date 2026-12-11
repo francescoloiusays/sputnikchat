@@ -145,6 +145,21 @@ export function metOnDock(p) {
     return out.slice(0, 16);
 }
 
+// --- LA CHIESA (la prima volta su Sirika: chiesa-scena.js) ---
+// [inizio, fine, chi parla, battuta]; chi: null = la voce del ricordo, 'nonna' = la signora (che non dice il suo nome)
+export const CHIESA_LEN = 64;
+export const CHIESA_SUBS = [
+    [1.5, 5.5, null, "Tanto tempo fa, l'isola aveva un altro nome. E tu avevi sei anni."],
+    [8, 12.5, null, 'La domenica la chiesa era piena. E tu ti sedevi sempre accanto a lei.'],
+    [15, 19.5, 'nonna', 'Non dondolare le gambe, che il Signore ti vede.'],
+    [21, 25.5, 'nonna', 'Vieni qua. Il colletto, sempre storto.'],
+    [27, 31, 'nonna', 'Ecco. Così va bene.'],
+    [34, 38.5, 'nonna', 'Tieni. Ma piano, che la carta fa rumore.'],
+    [40.5, 44.5, 'nonna', 'E non dirlo a nessuno.'],
+    [48, 53, null, 'Ti guardava così: come se fossi la cosa più bella della domenica.'],
+    [56, 60.5, null, "Poi la porta si apriva, e fuori c'era il sole."],
+];
+
 export const SIRIKA_DEDICA = 'A Lucia. E a tutte le nonne che ci hanno chiesto se avevamo mangiato.';
 
 // la signora dice il suo nome nel primo passo del capitolo V·5: da lì in poi è Nonna Lux
