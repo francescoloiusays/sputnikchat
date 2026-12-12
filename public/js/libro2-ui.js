@@ -14,7 +14,7 @@ import { MATS } from './shared/catalog.js';
 import { h, toast } from './util.js';
 import { islandNight, minutesToIslandNight } from './shared/clock.js';
 import { iconSVG } from './icons.js';
-import { finaleOf, metOnDock, bookVDone, SIRIKA_DEDICA, eraHint } from './shared/sirika.js';
+import { finaleOf, metOnDock, bookVDone, SIRIKA_DEDICA, eraHint, riprova } from './shared/sirika.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const BOOK = { 2: ['II', 'Il Faro Spento'], 3: ['III', 'La Riva di Là'], 4: ['IV', 'Il Lab dei Ricordi'], 5: ['V', 'sirikA – Il villaggio nella nebbia'] };
@@ -394,7 +394,11 @@ export class L2World {
         const r = await act(this.app, 'find', { k });
         if (!r) return;
         // in fondo al molo di Sirika, a libro finito: la partenza
-        if (k === 'partenza' && bookVDone({ libro2: r.libro2 })) { setTimeout(() => playPartenza(this.app), 1200); return; }
+        // se in quel momento non si può (un pannello, la pesca, un duello…) la partenza aspetta che tu sia libero
+        if (k === 'partenza' && bookVDone({ libro2: r.libro2 })) {
+            setTimeout(() => riprova(() => playPartenza(this.app)).then(ok => ok || toast('La barca ti aspetta: dal libro, «Rivedi la partenza».', { icon: 'wave', duration: 7000 })), 1200);
+            return;
+        }
         // ancora qualcosa da trovare in questo passo: conta; altrimenti il passo è chiuso e ne parla celebrate()
         const P = L2_SPOTS[k], S = l2Step(r.libro2);
         const still = S?.k === 'find' && S.spots.includes(k);

@@ -34,6 +34,7 @@ export const WEATHERS = {
     neve:      { name: 'Nevicata', icon: 'ghiaccio', cloud: 0.9, dim: 0.3, rain: 0, snow: 1, storm: 0, wind: 0.35 },
 };
 const WKEYS = ['cloud', 'dim', 'rain', 'snow', 'storm', 'wind'];
+const SOLE = { ...WEATHERS.sereno, id: 'sereno', prev: 'sereno', k: 1, cover: 0 };
 const RAINY = ['pioggia', 'temporale'];
 const rawWeather = (slot) => {
     const r = hash(slot * 7919 + 13);
@@ -131,7 +132,8 @@ export class Environment {
         S.starsVis = 1 - smooth(0.0, 0.2, S.day);   // le stelle solo quando il cielo è già scuro
 
         // meteo
-        const W = this.debugWeather ? { ...WEATHERS[this.debugWeather], id: this.debugWeather, cover: this.debugWeather === 'neve' ? 1 : 0 } : weatherAt(now);
+        // Libro V: Sirika è l'isola del sole, il meteo dell'isola di oggi non ci arriva (l'ora sì: è la stessa)
+        const W = this.debugWeather ? { ...WEATHERS[this.debugWeather], id: this.debugWeather, cover: this.debugWeather === 'neve' ? 1 : 0 } : this.sirika ? SOLE : weatherAt(now);
         S.weather = W.id; S.cover = W.cover;
         for (const key of WKEYS) S[key] = W[key];
         const def = WEATHERS[W.id];

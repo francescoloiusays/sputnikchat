@@ -69,6 +69,18 @@ Nelle pagine caricate per la prova non è comparso nessun errore.
 - `libro5-foto/molo-finale.jpg`: la partenza, con il bambino per mano alla nonna e tutti sul molo.
 - `libro5-foto/due-quindicenni.jpg`: due giocatori su Sirika dopo la fine, visti da uno dei due.
 
+## I difetti piccoli, corretti dopo la prova
+
+Ognuno ha il suo test in `tests/libro5-minori.test.mjs`.
+
+1. **La cripta si apriva troppo presto.** Prima bastava aver finito il Libro IV, anche sotto il livello 16 e prima che Lux ti mandasse. Adesso si apre dal passo 1 del capitolo V·1, dopo «Andrò alla cripta».
+2. **Lo scambio restava aperto passando di epoca.** Entrando nella cripta o uscendo dalla casetta, lo scambio aperto si chiude e il duello che guardavi si lascia. Provato con due ospiti: tutti e due ricevono «Bimbo è passato dalla cripta».
+3. **Il nome sopra la signora.** Quando ti dice il suo nome, sopra la testa e in «Parla con…» diventa «Nonna Lux».
+4. **Il meteo su Sirika.** Il meteo dell'isola di oggi non arriva più su Sirika: lì è sempre sereno. L'ora resta quella dell'isola. Provato: oggi «Nuvoloso», su Sirika «Sereno».
+5. **La partenza si poteva perdere.** Se in quel momento non può partire (un pannello aperto, la pesca, un duello), la riprova ogni secondo e mezzo per 3 minuti. Se ancora non parte, un avviso manda al libro, a «Rivedi la partenza».
+6. **Il pane dava esperienza dopo il libro.** Su Sirika i fornelli danno esperienza solo per il passo del libro, come dice lo spec («Sirika non fa crescere»).
+7. **La geometria persa.** Non era l'arma, era il mantello: la sua geometria non veniva mai liberata. Misurato: prima +1 geometria a ogni partenza rivista, adesso nessuna.
+
 ## Ancora da fare a mano
 
 - Il cambio d'epoca su un telefono vero: guardare che il fotogramma lento cada dietro il bianco.

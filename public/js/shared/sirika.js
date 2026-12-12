@@ -200,6 +200,18 @@ export const SIRIKA_DEDICA = 'A Lucia. E a tutte le nonne che ci hanno chiesto s
 
 // la signora dice il suo nome nel primo passo del capitolo V·5: da lì in poi è Nonna Lux
 export const nonnaName = (st) => ((st?.ch ?? 0) > L4_END + 4 || ((st?.ch ?? 0) === L4_END + 4 && (st?.i ?? 0) >= 1) ? 'Nonna Lux' : 'La signora');
+// il nome sopra la testa e nell'etichetta «Parla con…» (la signora cambia nome, gli altri no)
+export const npcName = (id, st) => (id === 'nonna' ? nonnaName(st) : NPCS[id]?.name || '');
+// la porta della cripta si apre quando Lux ti ci manda (capitolo V·1, dopo il primo passo), e resta aperta
+export const criptaOpen = (st) => !!st && (st.ch > L4_END || (st.ch === L4_END && (st.i ?? 0) >= 1));
+// prova fn finché non riesce (es. una scena che parte solo quando sei libero): true se è partita
+export async function riprova(fn, { tries = 120, every = 1500, sleep = (ms) => new Promise(r => setTimeout(r, ms)) } = {}) {
+    for (let k = 0; k < tries; k++) {
+        if (fn()) return true;
+        if (k < tries - 1) await sleep(every);
+    }
+    return false;
+}
 
 // --- IL LISTINO DI SIRIKA: poche cose, solo là (Teresa al negozio, Peppe al chiringuito) ---
 export const SIRIKA_SHOP = {

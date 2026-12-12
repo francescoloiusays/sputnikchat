@@ -78,6 +78,8 @@ export function cookGate({ dish, storyDish, learned = [], used = 0 }) {
     if (used >= COOK.daily) return { err: 'Per oggi basta: Lux dice che a tavola si torna domani', counts: true };
     return { err: null, counts: true };
 }
+// esperienza dai fornelli: 40 la prima volta, 10 dopo; su Sirika solo il passo del libro (Sirika non fa crescere)
+export const cookXp = ({ learned, story, era }) => (era === 'sirika' && !story ? 0 : learned ? 40 : 10);
 // i pesci che mancano nella dispensa per un piatto (il Molo li fa abboccare più spesso)
 export const missingFish = (dish, p) => Object.keys(RICETTE[dish]?.need || {}).filter(id => INGR[id]?.fish && (p.dispensa?.[id] || 0) < RICETTE[dish].need[id]);
 // gli effetti del piatto che hai mangiato (null se è finito)

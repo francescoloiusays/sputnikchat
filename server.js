@@ -27,12 +27,12 @@ import { INSULTS, TOLL_START, TOLL_LINES, NPCS, ONDA_Q, ONDA_PLOT, TABLETS, MISS
 import { createDuel, stepDuel, snapshotDuel, FIGHT, HELD_MASK } from './public/js/shared/fight.js';
 import { STORY, STORY_END, STORY_SPOTS, WAYS, newStory, chapterReady, nomeVero } from './public/js/shared/story.js';
 import { L2_CHAPTERS, L2_SPOTS, newL2, fixL2, l2Step, L4_END } from './public/js/shared/libro2.js';
-import { eraOfRoom, sirikaRoom, homeRoom, bookVDone, SIRIKA_OK, SIRIKA_NO, CRIPTA, CASETTA, CASA_LUX, CHIESA, kidAge, SIRIKA_SHOP } from './public/js/shared/sirika.js';
+import { eraOfRoom, sirikaRoom, homeRoom, bookVDone, SIRIKA_OK, SIRIKA_NO, CRIPTA, CASETTA, CASA_LUX, CHIESA, kidAge, SIRIKA_SHOP, criptaOpen } from './public/js/shared/sirika.js';
 import { PETS, PET_LEVEL, PET_MAX_LV, PET_ADOPT, PET_MAX_ENCH, PET_ENCH, PET_ENCH_LV, TRAIN, petXpToNext, petMaxHealth, petWear, petDuel, petFish, petTired, healCost, newPet } from './public/js/shared/pet.js';
 import { ERRANTI, erranteAt } from './public/js/shared/erranti.js';
 import { gente, genteAt, premio, bottinoOggetto, GENTI_PER_DAY, GENTI_FIGHT_DAILY } from './public/js/shared/genti.js';
 import { islandNight } from './public/js/shared/clock.js';
-import { INGR, BOSCO_NODES, BOSCO_GATHER, addIngr, hasIngr, takeIngr, dawn, minutesToDawn, RICETTE, COOK, cookStars, foodMods, cookGate, missingFish } from './public/js/shared/cucina.js';
+import { INGR, BOSCO_NODES, BOSCO_GATHER, addIngr, hasIngr, takeIngr, dawn, minutesToDawn, RICETTE, COOK, cookStars, foodMods, cookGate, missingFish, cookXp } from './public/js/shared/cucina.js';
 import { inInn } from './public/js/shared/bosco.js';
 // è notte quando è notte sull'isola: conta solo il ciclo del gioco (24 minuti), mai l'ora vera
 const nightNow = () => islandNight() || process.env.SPUTNIK_NOTTE === '1';
@@ -1475,7 +1475,7 @@ io.on('connection', (socket) => {
         p.food = { dish: C.dish, stars, until: Date.now() + COOK.durMs };
         const story = storyDish(p) === C.dish;
         if (story) l2Advance(p, out);
-        out.xp = (out.xp || 0) + grantXp(p, learned ? 40 : 10);
+        out.xp = (out.xp || 0) + grantXp(p, cookXp({ learned, story, era: eraOfRoom(me.room) }));
         save(p); sendMe(me);
         if (story) me.socket.emit('l2:step', { libro2: p.libro2, ...out });   // il libro va avanti: lo racconta libro2-ui
         reply({ ok: true, dish: C.dish, stars, learned, food: p.food, libro2: p.libro2, ...out });
@@ -2500,17 +2500,30 @@ io.on('connection', (socket) => {
     });
 
     // --- LIBRO V · SIRIKA: la cripta, la casetta del parco, l'isola di casa, il listino ---
+    // cambiando epoca non si resta a metà: lo scambio aperto si chiude, il duello che guardavi si lascia
+    const leaveTables = (why) => {
+        const T = trades.get(me.tradeId);
+        if (T) tradeClose(T, why);
+        me.tradeId = null;
+        if (me.watching) {
+            const D = duels.get(me.watching);
+            socket.leave('duel:' + me.watching);
+            if (D) { D.spectators.delete(me.sid); io.to(D.room).emit('duel:pool', { id: D.id, pool: pool(D), spectators: D.spectators.size }); }
+            me.watching = null;
+        }
+    };
     on('era:enter', (d, reply) => {
         const p = me.p, st = l2Of(p);
         if (eraOfRoom(me.room) === 'sirika') return fail(reply, 'Sei già su Sirika');
         if (me.duelId) return fail(reply, 'Non durante un duello');
         if (me.room !== 'pub') return fail(reply, 'Esci prima dalla sessione privata');
-        if (st.ch < L4_END) return fail(reply, 'La porta della cripta non si apre');
+        if (!criptaOpen(st)) return fail(reply, 'La porta della cripta non si apre');
         if (!near(CRIPTA.x, CRIPTA.z, CRIPTA.r + 1.5)) return fail(reply, 'Troppo lontano');
         const out = {}, S = l2Step(st);
         if (S?.k === 'find' && S.spots.includes('cripta')) l2Advance(p, out);   // capitolo V·1: entrare è il passo
         const first = !st.chiesa;
         st.chiesa = true;
+        leaveTables(`${p.name} è passat${p.appearance?.sex === 'f' ? 'a' : 'o'} dalla cripta`);
         joinRoom(me, sirikaRoom(p.id, bookVDone(p)));
         me.pos = [CHIESA.x, me.pos[1], CHIESA.z];
         save(p); sendMe(me);
@@ -2521,6 +2534,7 @@ io.on('connection', (socket) => {
     on('era:leave', (d, reply) => {
         if (eraOfRoom(me.room) !== 'sirika') return fail(reply, "Sei già sull'isola di oggi");
         if (!near(CASETTA.x, CASETTA.z, CASETTA.r + 1.5)) return fail(reply, 'Troppo lontano');
+        leaveTables(`${me.p.name} è tornat${me.p.appearance?.sex === 'f' ? 'a' : 'o'} sull'isola di oggi`);
         joinRoom(me, 'pub');
         me.pos = [CRIPTA.x, me.pos[1], CRIPTA.z];
         reply({ ok: true, at: CRIPTA });
@@ -2533,7 +2547,7 @@ io.on('connection', (socket) => {
         const want = homeRoom(p);
         // si cambia stanza solo alla prima risposta, alla fine della partenza (ancora nella Sirika del libro);
         // dal libro, «Ti svegli» cambia la casa per il prossimo arrivo
-        if (!me.duelId && me.room === sirikaRoom(p.id, false) && me.room !== want) joinRoom(me, want);
+        if (!me.duelId && me.room === sirikaRoom(p.id, false) && me.room !== want) { leaveTables(`${p.name} ha cambiato isola`); joinRoom(me, want); }
         reply({ ok: true, epoca: p.epoca });
     });
     on('sirika:buy', (d, reply) => {

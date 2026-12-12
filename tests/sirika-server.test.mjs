@@ -18,12 +18,12 @@ test('al login si entra nella stanza di casa', () => {
     assert.ok(!/joinRoom\(me, 'pub'\);\r?\n\s*for \(const fid of p\.friends\)/.test(s));
 });
 
-test('la cripta: niente duelli, niente sessioni private, solo dopo il Libro IV', () => {
+test('la cripta: niente duelli, niente sessioni private, solo quando Lux ti ci manda', () => {
     const e = block("on('era:enter'", "on('era:leave'");
     assert.match(e, /me\.duelId/);
     assert.match(e, /me\.room !== 'pub'/);
     assert.match(e, /CRIPTA/);
-    assert.match(e, /L4_END/);
+    assert.match(e, /criptaOpen\(st\)/);
     assert.match(e, /sirikaRoom\(/);
 });
 

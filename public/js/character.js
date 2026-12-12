@@ -2148,6 +2148,7 @@ export class Character {
         if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); }
         this.faceMat?.dispose();
         this.skirt?.parts.forEach(p => p.g.dispose());   // la gonna della veste si deforma per conto suo: geometria sua
+        this.capeGeo?.dispose();                         // anche il mantello che ondeggia
         this.body.traverse(o => { if (o.isMesh && o.userData.tinted) o.material.dispose(); });
         this.root.removeFromParent();
     }

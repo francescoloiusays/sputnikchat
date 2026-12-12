@@ -6,6 +6,7 @@
 // =====================================================================
 import { Character } from './character.js';
 import { NPCS } from './shared/lore.js';
+import { npcName } from './shared/sirika.js';
 import { robGone } from './rob-ui.js';
 import { characterLod } from './engine/stream.js';
 
@@ -24,8 +25,9 @@ export class Npcs {
             app.scene.add(ch.root);
             W.addCirc(N.x, N.z, 0.38, y - 0.5, y + 1.9, { era: N.era || 'oggi' });   // Libro V: chi sta su Sirika c'è solo là
             // Rob, dopo la grande cena, non c'è più: non gli si parla
-            W.interactables.push({ id: 'npc', npc: id, x: N.x + Math.sin(N.ry) * 1.1, z: N.z + Math.cos(N.ry) * 1.1, y, r: 2.4, label: `Parla con ${N.name}`, era: N.era || 'oggi', when: id === 'rob' ? () => !robGone(app) : undefined });
-            this.list.push({ id, N, ch, ry: N.ry, talkT: 0 });
+            const it = { id: 'npc', npc: id, x: N.x + Math.sin(N.ry) * 1.1, z: N.z + Math.cos(N.ry) * 1.1, y, r: 2.4, label: `Parla con ${N.name}`, era: N.era || 'oggi', when: id === 'rob' ? () => !robGone(app) : undefined };
+            W.interactables.push(it);
+            this.list.push({ id, N, ch, it, name: N.name, ry: N.ry, talkT: 0 });
         }
     }
     // gesto di saluto quando gli parli
@@ -44,6 +46,9 @@ export class Npcs {
             n.ch.root.visible = d < 70 && !(n.id === 'rob' && robGone(this.app));
             characterLod(n.ch, d);
             if (d > 70) { if (n.ch.tag) n.ch.tag.visible = false; continue; }
+            // Libro V: la signora, quando ti dice il suo nome, diventa Nonna Lux anche sopra la testa
+            const name = npcName(n.id, this.app.me?.libro2) || n.N.name;
+            if (name !== n.name) { n.name = name; n.ch.setNameTag(name, n.N.where, '#c9a0ff'); n.it.label = `Parla con ${name}`; }
             const dp = Math.hypot(player.x - p.x, player.z - p.z);
             // chi è seduto al tavolo (i clienti della locanda) resta girato verso il tavolo
             const want = dp < 6 && !n.N.sit ? Math.atan2(player.x - p.x, player.z - p.z) : n.N.ry;

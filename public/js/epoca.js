@@ -7,8 +7,7 @@
 //  il giocatore esce dalla chiesa di Sirika (o dalla cripta di oggi).
 //  Su Sirika, più in là dell'isola grande non si va (sirikaWall).
 // =====================================================================
-import { CRIPTA, CHIESA, sirikaWall } from './shared/sirika.js';
-import { L4_END } from './shared/libro2.js';
+import { CRIPTA, CHIESA, sirikaWall, criptaOpen } from './shared/sirika.js';
 import { h, toast } from './util.js';
 
 // dove si arriva: fuori dalla porta della chiesa (la facciata guarda a sud) e davanti alla porta della cripta
@@ -22,10 +21,10 @@ export class Epoca {
         this.target = null;
         this.msgT = 0;
         const st = () => app.me && !app.me.offline ? app.me.libro2 : null;
-        // la porta della cripta: si apre solo a chi ha finito il Libro IV
+        // la porta della cripta: si apre quando Lux ti ci manda (Libro V, capitolo 1)
         app.world.interactables.push({
             id: 'cripta', era: 'oggi', x: CRIPTA.x, z: CRIPTA.z, r: CRIPTA.r, label: 'Entra nella cripta',
-            when: () => (st()?.ch ?? 0) >= L4_END,
+            when: () => criptaOpen(st()),
             act: () => this.go('era:enter'),
         });
     }
