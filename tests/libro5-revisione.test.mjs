@@ -5,7 +5,7 @@ import fs from 'fs';
 import { L2_CHAPTERS, L4_END, L5_END } from '../public/js/shared/libro2.js';
 import { SIRIKA_OK, stepEra, eraHint } from '../public/js/shared/sirika.js';
 
-const src = (f) => fs.readFileSync(f, 'utf8');
+const src = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');   // CRLF o LF, come l'ha scritto git
 
 test('su Sirika si pesca al Molo: la pesca vale per tutte e due le epoche', () => {
     const w = src('public/js/world.js');

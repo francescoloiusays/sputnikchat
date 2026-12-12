@@ -167,7 +167,7 @@ test('la casa dei Sassi: la signora sta accanto alla porta, non davanti; dentro 
 });
 
 test('su Sirika la minimappa ha la sua carta: mare azzurro, niente castello', () => {
-    const w = fs.readFileSync('public/js/world.js', 'utf8');
+    const w = fs.readFileSync('public/js/world.js', 'utf8').replace(/\r\n/g, '\n');   // CRLF o LF, come l'ha scritto git
     assert.match(w, /sirikaMap\(\) \{/);
     const m = w.slice(w.indexOf('sirikaMap() {'));
     assert.doesNotMatch(m.slice(0, m.indexOf('\n    }\n')), /CASTLE|KEEP|ARENA/);
