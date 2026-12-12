@@ -161,3 +161,11 @@ test('su Sirika i fornelli per il pane di lontano lontano si aprono parlando con
     const ui = fs.readFileSync('public/js/libro2-ui.js', 'utf8');
     assert.match(ui, /S\.k === 'cook' && \(who === 'lux' \|\| \(who === 'nonna' && bookOf\(st\.ch\) === 5\)\)/);
 });
+
+test('ogni luogo da trovare del Libro V si può toccare: ha il suo bagliore e la scritta (la cripta la mette epoca.js)', async () => {
+    const { L2_CHAPTERS, L2_SPOTS, L4_END, L5_END } = await import('../public/js/shared/libro2.js');
+    for (let c = L4_END; c < L5_END; c++) for (const S of L2_CHAPTERS[c].steps) if (S.k === 'find') for (const k of S.spots) {
+        if (k === 'cripta') continue;
+        assert.ok(L2_SPOTS[k].glow && L2_SPOTS[k].label, `${k}: senza bagliore o scritta non c'è il tasto E`);
+    }
+});

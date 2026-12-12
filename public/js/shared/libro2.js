@@ -68,7 +68,7 @@ export const L2_SPOTS = {
         msg: "Dentro c'è un sacco di gente che prova cappelli e ride. Nella vetrina, il tuo naso lascia un tondo appannato." },
     vetrina: { x: -16.5, z: 8.5, era: 'sirika', glow: 'ricordo', name: 'La vetrina rotta del negozietto', hint: 'davanti al negozietto di Sirika', label: 'Guarda la vetrina rotta',
         msg: "Una crepa a stella, proprio in mezzo. Per terra, un pallone. Dentro, il bottegaio non si è ancora accorto di niente." },
-    partenza: { x: 0.6, z: 96, r: 2.5, era: 'sirika', name: 'In fondo al molo', hint: 'in fondo al Molo di Sirika, dove aspetta la barca', msg: '' },
+    partenza: { x: 0.6, z: 96, r: 2.5, era: 'sirika', glow: 'ricordo', label: 'Sali sulla barca', name: 'In fondo al molo', hint: 'in fondo al Molo di Sirika, dove aspetta la barca', msg: '' },
 };
 
 export const L2_CHAPTERS = [
