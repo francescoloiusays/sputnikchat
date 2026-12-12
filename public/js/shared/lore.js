@@ -181,6 +181,9 @@ export const NPCS = {
         lines: ['Siediti. Prima si mangia, poi mi dici come ti chiami. O anche no: il nome non serve, per la minestra.',
             "Un sapore è un ricordo che si può rifare. Basta averlo scritto bene.",
             "Il tofu lo faccio con l'acqua della nebbia, quella che si raccoglie all'alba. Il resto è pazienza."],
+        // dopo il Libro V: adesso sai chi è
+        after: ['Hai mangiato? Siediti, che ti scaldo qualcosa. Lo so che sei grande. Qui dentro sei sempre piccolo.',
+            "Il pane di lontano lontano adesso ha un nome. L'ho scritto io, nel quaderno, col tuo accanto."],
         actions: [['cucina', 'La cucina di Nonna Lux'], ['dispensa', 'La dispensa']],
     },
     ettore: {

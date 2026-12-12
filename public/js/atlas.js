@@ -124,7 +124,7 @@ export class Atlas {
     // --- APERTURA ---
     open() {
         this.on = true;
-        if (!this.base) this.base = this.buildBase();
+        this.base = (this.bases ||= {})[this.app.world?.era || 'oggi'] ||= this.buildBase();   // Libro V: una carta per epoca
         this.resize();
         // su un telefono la carta intera è minuscola: si parte da dove sei
         if (!this.view) { if (this.cw < 600) { const P = this.app.player.pos; this.centerOn(P.x, P.z, 1.9, false); } else this.fit(false); }
@@ -446,7 +446,7 @@ export class Atlas {
     // sopra la carta, con i luoghi segnati da un'icona e un numero (niente scritte che si accavallano);
     // sotto, la leggenda: numero, icona, nome, divisi per zona.
     exportCanvas() {
-        if (!this.base) this.base = this.buildBase();
+        this.base = (this.bases ||= {})[this.app.world?.era || 'oggi'] ||= this.buildBase();   // Libro V: una carta per epoca
         const PW = 2480, PH = 3508, M = 90, MAP = PW - 2 * M, k = MAP / BASE;   // 297 x 420 mm a 212 punti per pollice
         const c = document.createElement('canvas'); c.width = PW; c.height = PH;
         const g = c.getContext('2d'), me = this.app.me || {};
@@ -1047,8 +1047,9 @@ export class Atlas {
         }
         g.lineWidth = 1; g.beginPath(); g.moveTo(cx - w / 2 + 20, cy - hh / 2 + 14); g.quadraticCurveTo(cx, cy - hh / 2 - 2, cx + w / 2 - 20, cy - hh / 2 + 14); g.stroke();
         g.restore();
-        label(g, "L'Isola Fantasma", cx, cy - 12, { font: '700 64px Almendra, serif', color: '#3a1606' });
-        label(g, 'e la Laguna dei Sospiri', cx, cy + 36, { font: 'italic 30px Alegreya, serif', a: 0.85 });
+        const sirika = this.app.world?.era === 'sirika';
+        label(g, sirika ? 'Sirika' : "L'Isola Fantasma", cx, cy - 12, { font: '700 64px Almendra, serif', color: '#3a1606' });
+        label(g, sirika ? "l'isola del sole" : 'e la Laguna dei Sospiri', cx, cy + 36, { font: 'italic 30px Alegreya, serif', a: 0.85 });
         // mari e luoghi grandi
         arcText(g, 'L A G U N A   D E I   S O S P I R I', bx(0), bz(20), 112 * PPM, Math.PI / 2, { font: '600 34px Cinzel, serif', a: 0.5, color: '#1f3a3a', bottom: true });
         label(g, 'M A R E   D E L L A   N E B B I A', bx(132), bz(-40), { font: '600 32px Cinzel, serif', a: 0.45, color: '#1f3a3a', rot: -1.45 });

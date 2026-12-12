@@ -1607,11 +1607,11 @@ class Game {
         const ppm = 3.2;
         // alla Riva di Là la minimappa passa alla sua carta (è fuori dai confini dell'isola)
         const riva = nearRiva(P.x, P.z, 30), RM = riva ? W.rivaMap() : null;
-        const img = RM ? RM.img : W.mapImage, toPx = RM ? RM.toPx : W.mapToPx, span = RM ? RIVA.r * 2.7 : WORLD.MAX_X - WORLD.MIN_X;
+        const img = RM ? RM.img : W.era === 'sirika' ? W.sirikaMap() : W.mapImage, toPx = RM ? RM.toPx : W.mapToPx, span = RM ? RIVA.r * 2.7 : WORLD.MAX_X - WORLD.MIN_X;
         const k = ppm / (img.width / span);
         const [mx, mz] = toPx(P.x, P.z, img.width);
         g.save();
-        g.fillStyle = '#160a24'; g.fillRect(0, 0, S, S);
+        g.fillStyle = W.era === 'sirika' && !RM ? '#1a4a6e' : '#160a24'; g.fillRect(0, 0, S, S);
         g.translate(S / 2, S / 2);
         g.drawImage(img, -mx * k, -mz * k, img.width * k, img.height * k);
         g.font = '26px Planewalker, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';

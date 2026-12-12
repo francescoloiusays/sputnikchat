@@ -21,6 +21,7 @@ import { storyBox, bookContent, storyCtx, npcLine } from './story-ui.js';
 import { l2Box } from './libro2-ui.js';
 import { robBox, PLATES, drawPlate, robGone } from './rob-ui.js';
 import { robPlates } from './shared/rob.js';
+import { SIRIKA_SHOP, nonnaName } from './shared/sirika.js';
 import { erranteView } from './erranti.js';
 import { genteView } from './genti-ui.js';
 import { ACTIONS, PAD_NAMES, keyName } from './input.js';
@@ -579,10 +580,10 @@ export class Panels {
             sartoria: () => this.open('sartoria'), bazar: () => this.open('bazar'), bacheca: () => this.open('bacheca'), altare: () => this.open('altare'),
             tombe: () => { this.tabs.tombe = 'prato'; this.open('tombe'); }, veglia: () => { this.tabs.tombe = 'veglia'; this.open('tombe'); }, pedaggio: () => this.open('pedaggio'),
             faro: () => { this.close(); app.travel('faro'); }, relitto: () => { this.close(); app.travel('relitto'); }, baratto: () => this.open('baratto'), canna: () => this.open('canna'), pet: () => this.open('pet'), tavole: () => this.open('tavole'), riva: () => { this.close(); app.travel('riva'); }, molo: () => { this.close(); app.travel('molo'); },
-            dispensa: () => this.open('dispensa'), cucina: () => this.open('cucina') };
+            dispensa: () => this.open('dispensa'), cucina: () => this.open('cucina'), sirika_shop: () => this.open('sirika_shop', { who: id }) };
         const portrait = h('canvas', { class: 'npc-portrait', width: 220, height: 220 });
         requestAnimationFrame(() => { try { portrait.getContext('2d').drawImage(app.studio.portrait(N.app, N.look || {}, 220, 'bust'), 0, 0); } catch { /* ok */ } });
-        this.set('talk', N.name,
+        this.set('talk', id === 'nonna' ? nonnaName(app.me?.libro2) : N.name,
             h('div', { class: 'npc-box' },
                 h('div', { class: 'npc-left' }, portrait, h('div', { class: 'muted small center' }, N.where)),
                 h('div', { class: 'npc-right' },
@@ -1241,6 +1242,34 @@ export class Panels {
                         this.render();
                     }, { cls: 'btn-primary', ic: 'rod', disabled: lv < N.lv || !this.canPay(N.cost) })),
                 h('p', { class: 'muted small' }, 'Il Corallo Nero sale con i pesci rari ed epici, oppure lo baratta il Mercante senza Ombra al Bazar.')) : null));
+    }
+
+    // --- LIBRO V: IL LISTINO DI SIRIKA (Teresa al negozio, Peppe al chiringuito) ---
+    p_sirika_shop(arg) {
+        const app = this.app, me = app.me, who = arg?.who, N = NPCS[who];
+        const T = who === 'barista' ? 'Il chiringuito di Peppe' : 'Da Teresa · Moda e Mare';
+        if (!app.net.connected) return this.set('sirika_shop', T, this.needOnline());
+        const items = Object.entries(SIRIKA_SHOP).filter(([, it]) => it.who.includes(who));
+        const request = async (ev, data) => {
+            const r = await app.net.request(ev, data);
+            if (!r.ok) { toast(r.msg || 'Non ora', { kind: 'bad' }); app.audio.play('error'); }
+            return r;
+        };
+        const row = ([k, it]) => {
+            const worn = it.top && me.sirikaTop === it.top;
+            return h('div', { class: 'row' },
+                it.top ? h('span', { class: 'swatch', style: { background: it.top, width: '22px', height: '22px', borderRadius: '6px', display: 'inline-block', flex: '0 0 auto' } }) : h('span', { html: iconSVG('bag') }),
+                h('div', { class: 'grow' }, h('div', { class: 'nm' }, it.name), h('div', { class: 'sub' }, worn ? 'La indossi.' : coin(it.price))),
+                btn(worn ? 'Addosso' : 'Compra', async () => {
+                    const r = await request('sirika:buy', { id: k });
+                    if (r?.ok) { app.audio.play('coin'); toast(h('div', {}, h('b', {}, it.name), h('div', {}, r.msg)), { kind: 'coin', icon: it.top ? 'bag' : 'sun', duration: 6000 }); }
+                    this.render();
+                }, { cls: 'btn-sm btn-primary', disabled: worn || (me.coins || 0) < it.price }));
+        };
+        this.set('sirika_shop', T, h('div', { class: 'bag-head' }, h('div', { style: { flex: 1 } }, N ? N.name : ''), this.purse()),
+            [h('div', { class: 'parchment' },
+                lore(who === 'barista' ? '«Gelato o granita? Tutti e due no, che poi la signora se la prende con me.»' : "«Le magliette dell'estate. Prova questa: ti sta d'incanto, e se no la cambiamo.»")),
+            h('div', { class: 'list' }, items.map(row))]);
     }
 
     // --- ALBO DEI CAMPIONI ---

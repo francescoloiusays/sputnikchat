@@ -8,7 +8,7 @@
 //  stessi passi, stessi bagliori; la sua terra è in regions/riva.js.
 // =====================================================================
 import * as THREE from 'three';
-import { L2_CHAPTERS, L2_SPOTS, L2_END, L3_END, L4_END, bookOf, chapterNo, l2Step, l2Next, l2At, L2AT, gx2 } from './shared/libro2.js';
+import { L2_CHAPTERS, L2_SPOTS, L2_END, L3_END, L4_END, L5_END, bookOf, chapterNo, l2Step, l2Next, l2At, L2AT, gx2 } from './shared/libro2.js';
 import { nearRiva } from './shared/riva.js';
 import { MATS } from './shared/catalog.js';
 import { h, toast } from './util.js';
@@ -17,7 +17,8 @@ import { iconSVG } from './icons.js';
 import { finaleOf, metOnDock, bookVDone, SIRIKA_DEDICA } from './shared/sirika.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-const BOOK = { 2: ['II', 'Il Faro Spento'], 3: ['III', 'La Riva di Là'], 4: ['IV', 'Il Lab dei Ricordi'] };
+const BOOK = { 2: ['II', 'Il Faro Spento'], 3: ['III', 'La Riva di Là'], 4: ['IV', 'Il Lab dei Ricordi'], 5: ['V', 'sirikA – Il villaggio nella nebbia'] };
+const BOOK_ICON = { 2: 'lantern', 3: 'wave', 4: 'flask', 5: 'sun' };
 const stOf = (app) => app.me && !app.me.offline ? app.me.libro2 || { ch: 0, i: 0, got: [], cnt: 0 } : null;
 const sexOf = (app) => app.me?.appearance?.sex;
 const head = (ch) => `Libro ${BOOK[bookOf(ch)][0]} · Capitolo ${ROMAN[chapterNo(ch)]} · ${L2_CHAPTERS[ch].title}`;
@@ -61,7 +62,7 @@ export function l2Box(app, who) {
     if (!st) return null;
     const S = l2Step(st), C = L2_CHAPTERS[st.ch];
     let lines = null, buttons = [], ask = false, q = null;
-    if (S && S.k === 'cook' && who === 'lux') {
+    if (S && S.k === 'cook' && (who === 'lux' || (who === 'nonna' && bookOf(st.ch) === 5))) {   // Libro V: su Sirika si cucina con lei, nella casa dei Sassi
         const lv = app.me.level || 1;
         if (st.i === 0 && lv < C.lv) lines = [`Torna quando la nebbia ti avrà messo un po' di peso addosso. Al livello ${C.lv} ti racconto il resto.`];
         else { lines = S.say || ['Le mani lavate? Allora vieni ai fornelli.']; ask = true; buttons = [{ label: 'Ai fornelli', ic: 'flask', fn: () => app.panels.open('cucina') }]; }
@@ -101,7 +102,7 @@ export function l2Box(app, who) {
     }
     if (!lines) return null;
     return h('div', { class: 'st-box' + (ask ? ' ask' : '') },
-        h('div', { class: 'st-head', html: iconSVG(S && bookOf(st.ch) === 4 ? 'flask' : 'lantern') }, S && ask ? head(st.ch) : who === 'guardiana' ? 'Libro II · Il Faro Spento' : 'Libro III · La Riva di Là'),
+        h('div', { class: 'st-head', html: iconSVG(S ? BOOK_ICON[bookOf(st.ch)] || 'lantern' : 'lantern') }, S && ask ? head(st.ch) : who === 'guardiana' ? 'Libro II · Il Faro Spento' : 'Libro III · La Riva di Là'),
         lines.map(l => h('p', { class: 'st-line' }, `«${l}»`)),
         q ? h('p', { class: 'st-q' }, q) : null,
         buttons.length ? h('div', { class: 'btn-row' + (q ? ' st-answers' : '') }, buttons.map(b => h('button', {
@@ -142,17 +143,30 @@ const PAGES = [
     "Nando era arrivato sotto il Ponte con la barca che affondava e una Carpa Lanterna fra le braccia. Greta, di guardia, gli aveva fatto la multa, e poi gli aveva portato la cena: pane e carpa. Il pane era di Tobia, sulla Riva di Là. Nando, da allora, paga la multa una sera alla volta. Non ha ancora finito.",
     "Nei ricordi degli altri Pippo c'era sempre, ma di lato: vendeva la spada, reggeva la lanterna, diceva «fermiamoci qui». Di sé non ricordava niente. Gli altri avevano lasciato sull'isola un pezzo di lui ciascuno: un'etichetta, una moneta bucata, un remo piccolo, un foglio di regole.",
     "La Cena Lunga si cucinò in cinque, con tutto il bosco, il Molo e la Riva. Pippo assaggiò, e per un attimo ricordò una cucina piccola con una finestra sul bosco, e qualcuno. Poi disse che non importava, e mangiarono. In fondo al quaderno di Lux c'era una ricetta senza nome, che lei ricorda benissimo. «Quella la cuciniamo un'altra volta.»",
+    // Libro V · sirikA – Il villaggio nella nebbia
+    "La domenica la chiesa era piena, e tu avevi sei anni. Poi la signora ti portò in giro per Sirika: il parco, il chiringuito di Peppe, il negozio di Teresa sempre pieno di gente. Al parco c'era Nico, che non stava fermo un minuto. A sera, nella casa dei Sassi, lei faceva il pane, e a te lasciava un pezzo di pasta da impastare. Venne storto. Lo mangiaste lo stesso.",
+    "Nico tirò il pallone dritto nella vetrina del signor Vito, e poi ti guardò: «Non dirglielo». Avevi nove anni e una cosa da decidere da solo. La signora non ti disse se avevi fatto bene. Ti disse che un amico è uno a cui vuoi bene anche quando non gli dai ragione.",
+    "L'estate dei dodici anni, all'Anfiteatro, la maestra Ada preparava lo spettacolo. Scelse te, e non Nico. Quella sera in piazza non si parlò d'altro, e tu, per la prima volta, dovesti scegliere fra quello che volevi e qualcuno a cui volevi bene.",
+    "A quindici anni volevi andartene per conto tuo. Litigasti con la signora e uscisti sbattendo la porta. Dalla cripta passasti all'isola di oggi, e fra le rovine ritrovasti la panca della chiesa, un giocattolo del parco, l'insegna del chiringuito. Ogni cosa era un pomeriggio con lei.",
+    "Nella casa dei Sassi la signora disse il suo nome: Lux. Era tua nonna, ed era la cuoca del Tofu della Nebbia. Cucinaste insieme il pane di lontano lontano, e lei scrisse il nome della ricetta nel quaderno, col tuo accanto. Poi ti accompagnò al molo, e la barca partì.",
 ];
+const RANGE = { 2: () => [0, L2_END], 3: () => [L2_END, L3_END], 4: () => [L3_END, L4_END], 5: () => [L4_END, L5_END] };
+// la scelta fatta in un capitolo (il passo 'answer'), se c'è
+function choiceOf(st, ch) {
+    const S = L2_CHAPTERS[ch].steps.find(s => s.k === 'answer'), a = st.ans?.[ch];
+    return S && S.a && a != null && S.a[a] ? h('p', { class: 'bk-note' }, `Hai scelto: «${S.a[a]}»`) : null;
+}
 function bookSection(st, b) {
-    const [from, to] = b === 2 ? [0, L2_END] : b === 3 ? [L2_END, L3_END] : [L3_END, L4_END];
-    if (st.ch < from) return null;
-    return [h('div', { class: 'st-head', html: iconSVG(b === 2 ? 'lantern' : b === 3 ? 'wave' : 'flask') }, `Libro ${BOOK[b][0]} · ${BOOK[b][1]}`),
+    const [from, to] = RANGE[b]();
+    if (st.ch < from || from >= to) return null;
+    return [h('div', { class: 'st-head', html: iconSVG(BOOK_ICON[b]) }, `Libro ${BOOK[b][0]} · ${BOOK[b][1]}`),
         L2_CHAPTERS.slice(from, to).map((C, n) => {
             const ch = from + n, done = ch < st.ch, now = ch === st.ch;
             if (!done && !now) return h('p', { class: 'bk-empty' }, `${ROMAN[n]}. Ancora da scrivere.`);
             return h('article', { class: 'bk-leaf' },
                 h('div', { class: 'bk-lh' }, h('b', {}, `${ROMAN[n]}. ${C.title}`), h('span', {}, done ? 'Scritto' : 'Si sta scrivendo')),
-                done ? h('p', {}, PAGES[ch]) : h('ul', { class: 'st-steps bk-steps' }, C.steps.map((s, i) => h('li', { class: i < st.i ? 'ok' : '' },
+                done ? h('p', {}, PAGES[ch]) : null,
+                done ? choiceOf(st, ch) : h('ul', { class: 'st-steps bk-steps' }, C.steps.map((s, i) => h('li', { class: i < st.i ? 'ok' : '' },
                     h('span', { html: iconSVG(i < st.i ? 'seal' : 'scroll') }), i === st.i ? l2Next(st) : i < st.i ? s.t : '…'))));
         })];
 }
@@ -172,7 +186,7 @@ export function l2Book(app) {
         class: 'btn btn-sm', html: iconSVG('altar'),
         onclick: () => { if (app.world?.era !== 'sirika') return toast('La chiesa si rivede su Sirika.', { icon: 'altar' }); app.panels.close(); app.playChiesa({ replay: true }); },
     }, 'Rivedi la chiesa') : null;
-    return h('div', { class: 'bk-l2' }, home, rivedi, bookSection(st, 2), bookSection(st, 3), bookSection(st, 4));
+    return h('div', { class: 'bk-l2' }, home, rivedi, bookSection(st, 2), bookSection(st, 3), bookSection(st, 4), bookSection(st, 5));
 }
 
 // --- LIBRO V: la partenza, la dedica, «Dove vuoi svegliarti?» ---

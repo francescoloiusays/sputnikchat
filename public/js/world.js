@@ -24,7 +24,7 @@ import { BOSCO, boscoMask, boscoRelief, BOSCO_PADS, BOSCO_PATHS, nearBoscoBuild,
 import { buildTerre } from './terre.js';
 import { Relief, tileHeights, roughRock } from './realism.js';
 import { Grass } from './grass.js';
-import { sirikaZone } from './shared/sirika.js';
+import { sirikaZone, SASSI } from './shared/sirika.js';
 import { buildWeapon } from './character.js';
 
 // --- LAYOUT (metri) ---
@@ -1683,6 +1683,35 @@ export class World {
     }
 
     // --- MINIMAPPA DELLA RIVA DI LÀ (fuori dai confini dell'isola: un'immagine sua, fatta la prima volta che serve) ---
+    // Libro V: la carta di Sirika per la minimappa (stessa scala di mapImage): mare azzurro, terra al sole,
+    // i viottoli di sabbia, l'anfiteatro dove oggi c'è il castello, la piazza; fatta la prima volta che serve
+    sirikaMap() {
+        if (this._sirikaMap) return this._sirikaMap;
+        const S = this.mapImage.width, c = document.createElement('canvas'); c.width = c.height = S;
+        const g = c.getContext('2d'), img = g.createImageData(S, S);
+        const { MIN_X, MAX_X, MIN_Z, MAX_Z } = WORLD;
+        for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+            const x = MIN_X + (px + 0.5) / S * (MAX_X - MIN_X), z = MIN_Z + (py + 0.5) / S * (MAX_Z - MIN_Z);
+            const h = this.terrainAt(x, z);
+            let col;
+            if (h < -2.5) col = [26, 74, 110];
+            else if (h < 0) col = [52, 120, 150];
+            else if (h < 0.5) col = [214, 196, 150];
+            else { const k = Math.min(1, h / 6); col = [104 + k * 46, 132 + k * 18, 70 + k * 30]; }
+            if (h > 0 && pathDist(x, z) < 1.8) col = [222, 204, 160];
+            const k = (py * S + px) * 4;
+            img.data[k] = col[0]; img.data[k + 1] = col[1]; img.data[k + 2] = col[2]; img.data[k + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        const toPx = (x, z) => [(x - MIN_X) / (MAX_X - MIN_X) * S, (z - MIN_Z) / (MAX_Z - MIN_Z) * S], m = S / (MAX_X - MIN_X);
+        const disc = (x, z, r, col) => { const [a, b] = toPx(x, z); g.fillStyle = col; g.beginPath(); g.arc(a, b, r * m, 0, Math.PI * 2); g.fill(); };
+        // l'anfiteatro: gradinate a mezzaluna attorno alla scena (al posto del castello)
+        const [ax, az] = toPx(0, -104);
+        for (const [r, col] of [[22, '#d9c7a2'], [16, '#c9b48c'], [9, '#e6dcc4']]) { g.fillStyle = col; g.beginPath(); g.arc(ax, az, r * m, Math.PI * 0.05, Math.PI * 0.95, false); g.lineTo(ax, az); g.fill(); }
+        disc(WORLD.PLAZA.x, WORLD.PLAZA.z, WORLD.PLAZA.r, '#e9dcc0');   // la piazza
+        disc(SASSI.x, SASSI.z, SASSI.r, '#d8c39a');                      // la Città dei Sassi
+        return (this._sirikaMap = c);
+    }
     rivaMap() {
         if (this._rivaMap) return this._rivaMap;
         const S = 360, half = RIVA.r * 1.35, x0 = RIVA.x - half, z0 = RIVA.z - half, span = half * 2;

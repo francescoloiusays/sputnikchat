@@ -129,3 +129,35 @@ test('Character.dispose libera anche la gonna della veste (geometria propria di 
     const d = c.slice(c.indexOf('    dispose() {'), c.indexOf('// Pose delle azioni'));
     assert.match(d, /this\.skirt\?\.parts\.forEach\(p => p\.g\.dispose\(\)\)/);
 });
+
+test('il Libro V nel libro, Lux di oggi dopo la fine, il listino di Sirika', async () => {
+    const fs = await import('fs');
+    const { SIRIKA_SHOP } = await import('../public/js/shared/sirika.js');
+    const ui = fs.readFileSync('public/js/libro2-ui.js', 'utf8');
+    assert.match(ui, /5: \['V', 'sirikA – Il villaggio nella nebbia'\]/);
+    assert.match(ui, /bookSection\(st, 5\)/);
+    assert.match(ui, /Hai scelto/);
+    // le pagine del Libro V: una per capitolo
+    const { L2_CHAPTERS: CH, L5_END: E5 } = await import('../public/js/shared/libro2.js');
+    const pages = ui.slice(ui.indexOf('const PAGES = ['), ui.indexOf('function bookSection'));
+    assert.equal((pages.match(/^    ['"]/gm) || []).length, CH.length, 'una pagina per ogni capitolo, anche del Libro V');
+    assert.ok(E5 === CH.length);
+    // Lux di oggi, a libro finito
+    assert.ok(Array.isArray(NPCS.lux.after) && NPCS.lux.after.some(l => l.includes('Hai mangiato?')));
+    const sui = fs.readFileSync('public/js/story-ui.js', 'utf8');
+    assert.match(sui, /N\.after && \(app\.me\?\.libro2\?\.ch \?\? 0\) >= L5_END/);
+    // il listino: prezzi giusti, e un pannello che lo vende
+    for (const it of Object.values(SIRIKA_SHOP)) assert.ok(it.price >= 10 && it.price <= 60, it.name);
+    const pn = fs.readFileSync('public/js/panels.js', 'utf8');
+    assert.match(pn, /sirika_shop: \(\) => this\.open\('sirika_shop', \{ who: id \}\)/);
+    assert.match(pn, /p_sirika_shop\(arg\)/);
+    assert.match(pn, /request\('sirika:buy', \{ id: k \}\)/);
+    // il nome della signora nei dialoghi cambia quando si fa chiamare per nome
+    assert.match(pn, /id === 'nonna' \? nonnaName\(app\.me\?\.libro2\) : N\.name/);
+});
+
+test('su Sirika i fornelli per il pane di lontano lontano si aprono parlando con la signora, nella casa dei Sassi', async () => {
+    const fs = await import('fs');
+    const ui = fs.readFileSync('public/js/libro2-ui.js', 'utf8');
+    assert.match(ui, /S\.k === 'cook' && \(who === 'lux' \|\| \(who === 'nonna' && bookOf\(st\.ch\) === 5\)\)/);
+});

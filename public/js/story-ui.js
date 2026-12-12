@@ -9,6 +9,7 @@ import { STORY, STORY_END, STORY_SPOTS, WAYS, chapterReady, stepHave, gx } from 
 import { NPCS } from './shared/lore.js';
 import { TEXT, SEME_DI, ritratto, npcMemory } from './story-text.js';
 import { xpForLevel } from './shared/catalog.js';
+import { L5_END } from './shared/libro2.js';
 import { islandNight as clockNight, minutesToIslandNight } from './shared/clock.js';
 import { Character } from './character.js';
 import { h, toast, $ } from './util.js';
@@ -153,7 +154,9 @@ export function npcLine(app, id, turn) {
         try { localStorage.setItem(HEARD_KEY, JSON.stringify([...heard].slice(-300))); } catch { /* ok */ }
         return fresh;
     }
-    const pool = [...mem.slice(0, 2), ...N.lines];
+    // Libro V finito: chi ha battute nuove (Lux di oggi) dice prima quelle
+    const after = N.after && (app.me?.libro2?.ch ?? 0) >= L5_END ? N.after : [];
+    const pool = [...after, ...mem.slice(0, 2), ...N.lines];
     return pool[turn % pool.length];
 }
 

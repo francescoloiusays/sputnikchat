@@ -165,3 +165,19 @@ test('la casa dei Sassi: la signora sta accanto alla porta, non davanti; dentro 
     assert.ok(Math.hypot(C.oven.x - L.x, C.oven.z - L.z) <= L.r + 4);
     assert.match(rd('public/js/sirika/sassi.js'), /casaSassi\(NPCS\.nonna\)/);
 });
+
+test('su Sirika la minimappa ha la sua carta: mare azzurro, niente castello', () => {
+    const w = fs.readFileSync('public/js/world.js', 'utf8');
+    assert.match(w, /sirikaMap\(\) \{/);
+    const m = w.slice(w.indexOf('sirikaMap() {'));
+    assert.doesNotMatch(m.slice(0, m.indexOf('\n    }\n')), /CASTLE|KEEP|ARENA/);
+    const main = fs.readFileSync('public/js/main.js', 'utf8');
+    assert.match(main, /W\.era === 'sirika' \? W\.sirikaMap\(\) : W\.mapImage/);
+});
+
+test('la carta grande su Sirika ha il suo cartiglio, e la base disegnata è una per epoca', () => {
+    const a = fs.readFileSync('public/js/atlas.js', 'utf8');
+    assert.equal((a.match(/this\.base = \(this\.bases \|\|= \{\}\)\[this\.app\.world\?\.era \|\| 'oggi'\] \|\|= this\.buildBase\(\);/g) || []).length, 2);
+    assert.match(a, /sirika \? 'Sirika' : "L'Isola Fantasma"/);
+    assert.match(a, /sirika \? "l'isola del sole" : 'e la Laguna dei Sospiri'/);
+});
