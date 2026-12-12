@@ -720,7 +720,9 @@ class Game {
             this.destroyPeers();
             this.room = { id: s.room, name: s.name, private: s.private, era: s.era || 'oggi' };
             // Libro V: la stanza dice l'epoca; l'isola cambia intorno al giocatore, dietro il bianco
-            this.eraQueue = (this.eraQueue || Promise.resolve()).then(() => this.changeEra(s.era || 'oggi')).catch(e => console.warn('[epoca]', e));
+            // dopo il primo arrivo (riaggancio alla rete, o la risposta del finale) si arriva da una porta sicura
+            const again = !!this.roomSeen; this.roomSeen = true;
+            this.eraQueue = (this.eraQueue || Promise.resolve()).then(() => this.changeEra(s.era || 'oggi', again)).catch(e => console.warn('[epoca]', e));
             for (const info of s.players) this.players.set(info.id, new RemotePlayer(this, info));
             this.duels.clear();
             for (const d of s.duels || []) this.duels.set(d.id, d);
@@ -1194,7 +1196,7 @@ class Game {
     }
     // Libro V · l'isola cambia epoca: dissolvenza al bianco, i pezzi di oggi si spengono (o tornano),
     // le regioni dell'altra epoca se ne vanno, si aspetta quella nuova, poi il bianco si scioglie
-    async changeEra(era) {
+    async changeEra(era, again = false) {
         const W = this.world;
         if (!W || W.era === era) return;
         const veil = this.eraVeil ||= document.body.appendChild(Object.assign(document.createElement('div'), { id: 'era-veil' }));
@@ -1209,7 +1211,7 @@ class Game {
         for (const I of this.interiors?.list || []) if (I.era) I.off = I.era !== era;
         this.env.sirika = era === 'sirika';
         this.refreshKid();
-        this.epoca?.arrive();      // il giocatore passa dalla cripta alla chiesa (o dalla casetta alla cripta) dietro il bianco
+        this.epoca?.arrive(again ? era : null);      // il giocatore passa dalla cripta alla chiesa (o dalla casetta alla cripta) dietro il bianco
         this.l2?.refresh();
         this.robW?.refresh();      // i segni del ramo di Rob sono dell'isola di oggi
         const P = this.player?.pos;

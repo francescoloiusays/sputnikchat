@@ -1464,7 +1464,7 @@ export class World {
         fm.castShadow = true; this.scene.add(fm);
         fm.userData.reflect = true; this.dockBase.push(fm);
         this.addBox(x + 0.8, z1 - 2.1, 0.6, 0.5, y, y + 0.5);
-        this.interactables.push({ id: 'pesca', x: FISH_SPOT.x, z: FISH_SPOT.z, r: 2.6, label: 'Pesca nella Nebbia: Perle, pesci e bottiglie' });
+        this.interactables.push({ id: 'pesca', era: 'both', x: FISH_SPOT.x, z: FISH_SPOT.z, r: 2.6, label: 'Pesca nella Nebbia: Perle, pesci e bottiglie' });
     }
 
     // --- I LUOGHI: Bacheca delle Taglie, Tavolette, Canto delle Pietre, Prato dei Morti, Fontana, telefono bianco ---
@@ -1906,7 +1906,7 @@ export class World {
     nearestInteractable(x, z, y) {
         let best = null, bd = Infinity;
         for (const it of this.interactables) {
-            if (it.off || (it.era || 'oggi') !== this.era || (it.when && !it.when()) || (it.y != null && y != null && Math.abs(y - it.y) > 2.5)) continue;   // Libro V: ogni cosa nel suo tempo (era: 'both' = tutti e due)
+            if (it.off || (it.era !== 'both' && (it.era || 'oggi') !== this.era) || (it.when && !it.when()) || (it.y != null && y != null && Math.abs(y - it.y) > 2.5)) continue;   // Libro V: ogni cosa nel suo tempo (era: 'both' = tutti e due)
             const d = Math.hypot(x - it.x, z - it.z);
             if (d < it.r && d < bd) { bd = d; best = it; }
         }

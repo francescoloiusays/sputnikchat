@@ -45,8 +45,9 @@ export class Epoca {
         }
     }
     // dietro il bianco: il giocatore passa dall'altra parte
-    arrive() {
-        const T = this.target, app = this.app, P = app.player;
+    arrive(fallback) {
+        // senza una porta (riaggancio alla rete): l'uscita della chiesa su Sirika, quella della cripta sull'isola di oggi
+        const T = this.target || (fallback === 'sirika' ? USCITA_CHIESA : fallback ? USCITA_CRIPTA : null), app = this.app, P = app.player;
         if (!T || !P) return;
         this.target = null;
         P.pos.set(T.x, app.world.groundAt(T.x, T.z) + 0.05, T.z);

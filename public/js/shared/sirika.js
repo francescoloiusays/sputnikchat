@@ -5,7 +5,8 @@
 //  regole che servono a tutti: le stanze del server, i confini, l'età
 //  del bambino, le parti del finale, chi c'è sul molo, la dedica.
 // =====================================================================
-import { L2_CHAPTERS, L4_END, L5_END } from './libro2.js';
+import { L2_CHAPTERS, L2_SPOTS, L4_END, L5_END, l2Step } from './libro2.js';
+import { NPCS } from './lore.js';
 
 // copiati da world.js (WORLD), che importa Three.js: li controlla il test
 export const ISOLA = {
@@ -78,6 +79,7 @@ export const SIRIKA_OK = new Set([
     'chat', 'mv', 'emote', 'hello', 'profile:get', 'profile:update', 'players:get', 'lb:get', 'collection:get', 'save:now',
     'title:set', 'talent:add', 'talent:reset', 'equip', 'friend:request', 'friend:respond', 'friend:remove',
     'fish:cast', 'fish:reel', 'l2:act', 'npc:talk', 'cook:start', 'cook:done',
+    'auth:link', 'auth:password', 'trade:cancel', 'duel:unwatch', 'story:seen',   // l'account si crea ovunque; ciò che era aperto si chiude
     'era:enter', 'era:leave', 'era:home', 'sirika:buy', 'disconnect',
 ]);
 export const SIRIKA_NO = "Su Sirika no: questo si fa sull'isola di oggi.";
@@ -207,3 +209,20 @@ export const SIRIKA_SHOP = {
     maglietta_azzurra: { name: 'Maglietta azzurra', price: 60, top: '#4a90c2', who: ['negoziante'], msg: 'Azzurra come il mare sotto il molo.' },
     maglietta_gialla: { name: 'Maglietta gialla', price: 60, top: '#e8c547', who: ['negoziante'], msg: 'Gialla come il sole di Sirika. Si vede da lontano: così la signora ti trova.' },
 };
+
+// Libro V: in che epoca si fa il passo di adesso (il primo luogo ancora da trovare, il personaggio, i fornelli)
+export function stepEra(C, st) {
+    const S = C?.steps?.[st.i];
+    if (!S) return 'oggi';
+    if (S.k === 'find') { const k = S.spots.find(x => !(st.got || []).includes(x)) || S.spots[0]; return L2_SPOTS[k]?.era || 'oggi'; }
+    if (S.k === 'cook') return S.dish === 'pane_lontano' ? 'sirika' : 'oggi';
+    return NPCS[S.who]?.era || 'oggi';
+}
+// il filo a metà Libro V, se il passo è nell'altra epoca: da che porta passare
+export function eraHint(st, era) {
+    if (!st || st.ch < L4_END || st.ch >= L5_END || !l2Step(st)) return '';
+    const want = stepEra(L2_CHAPTERS[st.ch], st);
+    if (/cripta|casetta/.test(l2Step(st).t || '')) return '';   // il passo lo dice già
+    if (want === era) return '';
+    return want === 'sirika' ? ' · su Sirika: entra dalla cripta del Cimitero Sommerso' : " · sull'isola di oggi: esci dalla casetta del parco giochi";
+}

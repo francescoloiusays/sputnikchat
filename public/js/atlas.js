@@ -17,7 +17,7 @@ import { TP } from './shared/terre.js';
 import { BP } from './shared/bosco.js';
 import { RIVA, RP, HUTS, rivaPt, rivaHeight, nearRiva } from './shared/riva.js';
 import { LOTTO, GW, GD } from './shared/casa.js';
-import { SIRIKA_PLACES } from './shared/sirika.js';
+import { SIRIKA_PLACES, CHIESA, SASSI } from './shared/sirika.js';
 
 // --- IL RIQUADRO DELLA RIVA DI LÀ: la terra oltre il mare, in piccolo, nell'angolo in alto a sinistra ---
 // (sulla carta i suoi luoghi hanno coordinate «finte» dentro il riquadro: così si cliccano come gli altri)
@@ -453,8 +453,9 @@ export class Atlas {
         g.fillStyle = '#efe2bd'; g.fillRect(0, 0, PW, PH);
         g.drawImage(this.base, M, M, MAP, MAP);
         // i luoghi: numerati nell'ordine della leggenda
-        const zone = (p) => p.inset ? 'La Riva di Là' : ['faro', 'relitto'].includes(p.id) ? 'In barca, al largo' : p.x > 60 ? 'Le Terre Nuove' : p.x < -70 ? 'Il Bosco che Profuma' : "L'Isola Fantasma";
-        const ZONES = ["L'Isola Fantasma", 'Le Terre Nuove', 'Il Bosco che Profuma', 'In barca, al largo', 'La Riva di Là'];
+        const sirika = this.app.world?.era === 'sirika';
+        const zone = (p) => sirika ? 'Sirika' : p.inset ? 'La Riva di Là' : ['faro', 'relitto'].includes(p.id) ? 'In barca, al largo' : p.x > 60 ? 'Le Terre Nuove' : p.x < -70 ? 'Il Bosco che Profuma' : "L'Isola Fantasma";
+        const ZONES = ['Sirika', "L'Isola Fantasma", 'Le Terre Nuove', 'Il Bosco che Profuma', 'In barca, al largo', 'La Riva di Là'];
         const items = (this.app.world?.era === 'sirika' ? SIRIKA_ATLAS : PLACES).map(p => ({ ...p, name: p.id === 'casa' && !me.casa ? 'Il cantiere di Rob' : p.name, zone: zone(p) }))
             .sort((p, q) => ZONES.indexOf(p.zone) - ZONES.indexOf(q.zone));
         items.forEach((p, i) => { p.n = i + 1; p.r = p.inset ? 19 : 24; p.ox = M + bx(p.x) * k; p.oy = M + bz(p.z) * k; p.cx = p.ox; p.cy = p.oy; });
@@ -635,7 +636,7 @@ export class Atlas {
     // =================================================================
     buildBase() {
         const c = document.createElement('canvas'); c.width = c.height = BASE;
-        const g = c.getContext('2d'), W = this.app.world;
+        const g = c.getContext('2d'), W = this.app.world, sirika = W.era === 'sirika';   // Libro V: la carta di allora
         const R = rng(9);
         g.lineCap = g.lineJoin = 'round';
         // pergamena
@@ -654,18 +655,15 @@ export class Atlas {
         this.tufts(g, W, R);
         this.paths(g);
         this.bridgeAndDock(g);
-        this.village(g);
-        this.cemetery(g);
-        this.chapelAndStones(g);
+        if (sirika) this.sirika(g);
+        else { this.village(g); this.cemetery(g); this.chapelAndStones(g); }
         this.nature(g, W, R);
-        this.castle(g);
-        this.terre(g);
-        this.routes(g);
+        if (!sirika) { this.castle(g); this.terre(g); this.routes(g); }
         strokeSegs(g, coast, { w: 3.4, a: 0.92, amp: 2.4 });
         strokeSegs(g, coast, { w: 1.2, a: 0.55, amp: 3.4, s: 13 });
         this.doodles(g);
         this.labels(g);
-        this.rivaInset(g);
+        if (!sirika) this.rivaInset(g);
         this.paper(g, R);
         this.border(g);
         return c;
@@ -847,6 +845,32 @@ export class Atlas {
         // il titolo sotto il riquadro, sul mare
         label(g, 'La Riva di Là', X0 + w / 2, Y1 + 30, { font: '700 36px Almendra, serif', color: '#3a1606', halo: 7 });
         label(g, 'in barca dal Molo · in scala ridotta', X0 + w / 2, Y1 + 62, { font: 'italic 20px Alegreya, serif', a: 0.85, halo: 5 });
+    }
+    // Libro V: Sirika com'era. L'anfiteatro dove oggi c'è il castello, la chiesa intera, il parco, il chiringuito, i Sassi
+    sirika(g) {
+        g.save(); g.strokeStyle = INK; g.lineCap = 'round';
+        const [ax, az] = [bx(0), bz(-104)];
+        [[22, 'rgba(206,190,150,0.8)'], [16, 'rgba(190,172,130,0.8)'], [9, 'rgba(226,214,186,0.9)']].forEach(([r, col]) => {
+            g.fillStyle = col; g.lineWidth = 1.8;
+            g.beginPath(); g.arc(ax, az, r * PPM, Math.PI * 0.05, Math.PI * 0.95); g.lineTo(ax, az); g.closePath(); g.fill(); g.stroke();
+        });
+        g.translate(bx(CHIESA.x), bz(CHIESA.z)); g.rotate(0.2);
+        const w = 7 * PPM, l = 13 * PPM;
+        g.fillStyle = 'rgba(240,232,214,0.95)'; g.lineWidth = 2.6; g.fillRect(-w / 2, -l / 2, w, l); g.strokeRect(-w / 2, -l / 2, w, l);
+        g.fillStyle = 'rgba(190,96,60,0.9)'; g.fillRect(w / 2 - 2.4 * PPM, l / 2 - 2.4 * PPM, 2.4 * PPM, 2.4 * PPM); g.strokeRect(w / 2 - 2.4 * PPM, l / 2 - 2.4 * PPM, 2.4 * PPM, 2.4 * PPM);
+        g.lineWidth = 2; g.beginPath(); g.moveTo(0, -l * 0.3); g.lineTo(0, -l * 0.05); g.moveTo(-6, -l * 0.2); g.lineTo(6, -l * 0.2); g.stroke();
+        g.restore();
+        inkCircle(g, bx(-33), bz(40), 8 * PPM, { w: 1.6, a: 0.7, amp: 2, dash: [5, 6] });
+        g.save(); g.strokeStyle = INK; g.fillStyle = 'rgba(214,120,90,0.85)'; g.lineWidth = 1.4;
+        for (const [x, z] of [[-30, 42], [-36, 38], [-33, 44]]) { g.beginPath(); g.arc(bx(x), bz(z), 1.3 * PPM, 0, Math.PI * 2); g.fill(); g.stroke(); }
+        g.fillStyle = 'rgba(90,150,190,0.85)';
+        for (const [x, z] of [[15, 35], [18.5, 37], [16, 38.5]]) { g.beginPath(); g.arc(bx(x), bz(z), 1.5 * PPM, 0, Math.PI * 2); g.fill(); g.stroke(); }
+        g.fillStyle = 'rgba(214,196,156,0.95)'; g.lineWidth = 1.6;
+        for (let i = 0; i < 9; i++) {
+            const a = i * 2.4, r = (i % 3 + 1) * SASSI.r / 3.4, x = SASSI.x + Math.cos(a) * r, z = SASSI.z + Math.sin(a) * r, s = 2.4 * PPM;
+            g.fillRect(bx(x) - s / 2, bz(z) - s / 2, s, s); g.strokeRect(bx(x) - s / 2, bz(z) - s / 2, s, s);
+        }
+        g.restore();
     }
     cemetery(g) {
         const C = WORLD.CEMETERY;
@@ -1054,8 +1078,8 @@ export class Atlas {
         arcText(g, 'L A G U N A   D E I   S O S P I R I', bx(0), bz(20), 112 * PPM, Math.PI / 2, { font: '600 34px Cinzel, serif', a: 0.5, color: '#1f3a3a', bottom: true });
         label(g, 'M A R E   D E L L A   N E B B I A', bx(132), bz(-40), { font: '600 32px Cinzel, serif', a: 0.45, color: '#1f3a3a', rot: -1.45 });
         label(g, 'M A R E   D E L L A   N E B B I A', bx(-142), bz(-40), { font: '600 32px Cinzel, serif', a: 0.45, color: '#1f3a3a', rot: -1.45 });
-        arcText(g, 'I S O L A   F A N T A S M A', bx(0), bz(20), 58 * PPM, Math.PI / 2, { font: '700 44px Cinzel, serif', a: 0.32, bottom: true });
-        label(g, 'C A S T E L L O   S P E T T R A L E', bx(0), bz(-131), { font: '700 26px Cinzel, serif', a: 0.6 });
+        arcText(g, sirika ? 'S I R I K A' : 'I S O L A   F A N T A S M A', bx(0), bz(20), 58 * PPM, Math.PI / 2, { font: '700 44px Cinzel, serif', a: 0.32, bottom: true });
+        label(g, sirika ? 'A N F I T E A T R O' : 'C A S T E L L O   S P E T T R A L E', bx(0), bz(-131), { font: '700 26px Cinzel, serif', a: 0.6 });
         label(g, 'Ponte dei Sospiri', bx(5.2), bz(-56), { font: 'italic 24px Almendra, serif', a: 0.75, rot: -Math.PI / 2, halo: 6 });
     }
     paper(g, R) {

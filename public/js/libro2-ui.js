@@ -14,7 +14,7 @@ import { MATS } from './shared/catalog.js';
 import { h, toast } from './util.js';
 import { islandNight, minutesToIslandNight } from './shared/clock.js';
 import { iconSVG } from './icons.js';
-import { finaleOf, metOnDock, bookVDone, SIRIKA_DEDICA } from './shared/sirika.js';
+import { finaleOf, metOnDock, bookVDone, SIRIKA_DEDICA, eraHint } from './shared/sirika.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const BOOK = { 2: ['II', 'Il Faro Spento'], 3: ['III', 'La Riva di Là'], 4: ['IV', 'Il Lab dei Ricordi'], 5: ['V', 'sirikA – Il villaggio nella nebbia'] };
@@ -121,7 +121,7 @@ export function l2Thread(app) {
     // un posto che si apre solo di notte: dillo, e quanto manca al buio
     const nightSpot = S.k === 'find' && (S.spots || []).some(k => L2_SPOTS[k]?.night && !(st.got || []).includes(k));
     const m = nightSpot && !islandNight() ? minutesToIslandNight() : 0;
-    return { text: `${C.title}: ${l2Next(st)}${nightSpot ? (m ? ` · il buio cala fra ${m} min` : ' · è notte: vai ora') : ''}` };
+    return { text: `${C.title}: ${l2Next(st)}${nightSpot ? (m ? ` · il buio cala fra ${m} min` : ' · è notte: vai ora') : ''}${eraHint(st, app.world?.era || 'oggi')}` };
 }
 
 // --- le pagine del Libro II, nel Libro dell'Approdo (tasto G) ---

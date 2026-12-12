@@ -2531,7 +2531,9 @@ io.on('connection', (socket) => {
         p.epoca = d.epoca === 'sirika' ? 'sirika' : 'oggi';
         save(p); sendMe(me);
         const want = homeRoom(p);
-        if (!me.duelId && (me.room === 'pub' || eraOfRoom(me.room) === 'sirika') && me.room !== want) joinRoom(me, want);
+        // si cambia stanza solo alla prima risposta, alla fine della partenza (ancora nella Sirika del libro);
+        // dal libro, «Ti svegli» cambia la casa per il prossimo arrivo
+        if (!me.duelId && me.room === sirikaRoom(p.id, false) && me.room !== want) joinRoom(me, want);
         reply({ ok: true, epoca: p.epoca });
     });
     on('sirika:buy', (d, reply) => {
